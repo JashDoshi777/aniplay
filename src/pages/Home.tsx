@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Info, Play, Plus, Check, Star } from 'lucide-react'
@@ -32,7 +32,7 @@ function Hero({ items }: { items: Media[] }) {
     <section className="hero" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <AnimatePresence initial={false}>
         <motion.div key={m.id} className="hero-bg" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}
-          style={{ backgroundImage: `url(${m.bannerImage ?? m.coverImage.extraLarge})` }} />
+          style={{ '--wide': `url("${m.bannerImage ?? m.coverImage.extraLarge}")`, '--tall': `url("${m.coverImage.extraLarge}")` } as CSSProperties} />
       </AnimatePresence>
       <AnimatePresence mode="wait">
         <motion.div key={m.id} className="hero-body" initial="out" animate="in" exit="out" variants={{ in: { transition: { staggerChildren: 0.06 } }, out: {} }}>

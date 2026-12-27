@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
+import { useCloseRequest } from '../lib/back'
 
 export default function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useCloseRequest(onClose)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', onKey)

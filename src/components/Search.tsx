@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Clock, Search as Icon, Star, X } from 'lucide-react'
 import { fetchSearch, formatName, titleOf, type Media } from '../lib/anilist'
+import { useCloseRequest } from '../lib/back'
 import { loadIndex, loadedIndex, normalize, search, type Entry } from '../lib/search'
 import { Img } from './Cards'
 
@@ -71,6 +72,7 @@ export default function Search({ onClose }: { onClose: () => void }) {
   // Braces matter: Chrome's scrollIntoView can return a Promise, which React would treat as a cleanup.
   useEffect(() => { list.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }) }, [active])
 
+  useCloseRequest(onClose)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     document.body.style.overflow = 'hidden'
