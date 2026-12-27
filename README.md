@@ -1,0 +1,43 @@
+# Aniplay
+
+A personal anime web player. Metadata comes from AniList; video comes from the Zokoanime embed player.
+
+    npm install
+    npm run dev       # http://localhost:5173
+    npm test          # run `npm run build` first: the server tests use dist/
+    npm run index     # refresh the search index (takes about 4 minutes)
+
+## Production
+    npm run build && npm start     # http://localhost:8080 (set PORT to change)
+
+`server.mjs` needs Node 22.18 or newer and no packages. It sends compression, security headers and cache headers,
+so a CDN (Cloudflare, CloudFront, …) placed in front of it works without extra rules.
+Behind proxies, set `TRUST_PROXY` to how many there are, so the request limit counts visitors and not the proxy. `/healthz` is for health checks.
+
+| Path | Cached for |
+| --- | --- |
+| `/assets/*` | a year (file names change with content) |
+| `/search-index.json` | an hour in browsers, a day on a CDN |
+| pages, `/sw.js` | always revalidated |
+
+Anime data is fetched by each visitor straight from AniList and cached in their browser. It is deliberately not
+routed through this server: everyone would then share one 30-requests-a-minute limit.
+
+If you use sign-in, add your domain under Firebase: Authentication > Settings > Authorized domains.
+
+## Search
+Every keystroke is matched in the browser against `public/search-index.json` (the 5,000 most popular titles;
+partial words, abbreviations, small typos). AniList fills in the rest after a short pause.
+
+## Features
+- My List with statuses (Watching, Plan to watch, Completed, Dropped) and import from a public AniList username.
+- "New episodes for you" and "For you" rows on Home; "My shows only" on the Schedule.
+- Mark episodes watched or not watched; Browse filters by season and status; trailers.
+- Watch page keys: N next episode, P previous (when the video itself isn't focused).
+
+## Good to know
+- Zokoanime links use MyAnimeList ids (its AniList-id links returned "not found" when tested).
+- `server/availability.mjs` answers `/api/available` (does this episode exist?) for both Vite and `server.mjs`. A static-only host would need its own version.
+- Skip Intro / Skip Outro buttons are built into the player and show when auto-skip is off, for episodes that have timing data.
+- The embedded player is third-party and loads its own ads. It does not run in a sandboxed iframe.
+- History and My List stay in your browser unless Firebase is set up (see `.env.example` and `firestore.rules`).
