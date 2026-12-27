@@ -52,7 +52,7 @@ theme.subscribe(() => { document.documentElement.dataset.theme = theme.get() })
 export const history = persisted<Record<number, Progress>>('aniplay:history', {})
 export const watched = persisted<Record<string, number>>('aniplay:watched', {}) // "id:ep" -> 0..1
 export const myList = persisted<Saved[]>('aniplay:list', [])
-export const prefs = persisted('aniplay:prefs', { track: 'sub' as 'sub' | 'hsub' | 'dub', autoNext: true, autoSkip: true, mineOnly: false })
+export const prefs = persisted('aniplay:prefs', { track: 'sub' as 'sub' | 'hsub' | 'dub', autoNext: true, autoSkip: true, mineOnly: false, shield: true })
 
 export function saveProgress(item: Saved, ep: number, position: number, duration: number) {
   history.set({ ...history.get(), [item.id]: { ...item, ep, position, duration, at: Date.now() } })

@@ -5,6 +5,7 @@ import { ChevronLeft, SkipBack, SkipForward } from 'lucide-react'
 import { airedCount, episodeInfo, fetchDetail, titleOf, useAsync } from '../lib/anilist'
 import { history, myList, prefs, saveProgress, setStatus } from '../lib/store'
 import { Failed, Segmented } from '../components/Cards'
+import Shield from '../components/Shield'
 import Episodes from '../components/Episodes'
 import { NextEpisode } from '../components/Countdown'
 import { saveable } from './Home'
@@ -33,6 +34,7 @@ export default function Watch() {
   const settings = prefs.use()
   const wrap = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
+  const [reloads, setReloads] = useState(0)
   const [countdown, setCountdown] = useState<number | null>(null)
 
   const mal = m && validEp && (!m.isAdult || consent) ? m.idMal : null
@@ -49,7 +51,7 @@ export default function Watch() {
   const total = m ? airedCount(m) : 0
   const go = (n: number) => navigate(`/watch/${id}/${n}`, { replace: true })
 
-  useEffect(() => setCountdown(null), [id, ep])
+  useEffect(() => { setCountdown(null); setReloads(0) }, [id, ep])
   // N and P change episode. (While the video itself has focus, keys go to the player.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,9 +209,13 @@ export default function Watch() {
             ) : !track ? (
               <div className="unavailable"><div className="spinner" /></div>
             ) : (
-              <iframe key={`${id}-${ep}-${track}`} ref={frame} src={src} title={`${titleOf(m)} episode ${ep}`} allow="fullscreen; autoplay" allowFullScreen
+              <iframe key={`${id}-${ep}-${track}-${reloads}`} tabIndex={settings.shield ? -1 : 0} ref={frame} src={src} title={`${titleOf(m)} episode ${ep}`} allow="fullscreen; autoplay" allowFullScreen
                 referrerPolicy="origin"
                 onLoad={() => send({ type: 'fullscreen', active: document.fullscreenElement === wrap.current })} />
+            )}
+            {settings.shield && mal && playable && track && (
+              <Shield key={`${id}-${ep}-${track}`} frame={frame} wrap={wrap} origin={ORIGIN} send={send} autoSkip={settings.autoSkip}
+                reloaded={reloads > 0} onReload={() => setReloads((n) => n + 1)} />
             )}
             <AnimatePresence>
               {countdown !== null && (
@@ -231,6 +237,8 @@ export default function Watch() {
               { value: 'dub', label: 'Dub', disabled: tracks?.dub === false }]} />
             <button className="switch-row" onClick={() => toggle('autoNext')} role="switch" aria-checked={settings.autoNext}>Auto next <i className={settings.autoNext ? 'switch on' : 'switch'} /></button>
             <button className="switch-row" onClick={() => toggle('autoSkip')} role="switch" aria-checked={settings.autoSkip}>Auto skip intro <i className={settings.autoSkip ? 'switch on' : 'switch'} /></button>
+            <button className="switch-row" onClick={() => prefs.set({ ...settings, shield: !settings.shield })} role="switch" aria-checked={settings.shield}>Block popup ads <i className={settings.shield ? 'switch on' : 'switch'} /></button>
+            <p className="shield-hint">{settings.shield ? 'Turn off for the player’s subtitle and quality menus. Tapping the video may then open ads.' : 'Tapping the video may open ads.'}</p>
             <div className="step">
               <button className="btn glass" disabled={!validEp || ep <= 1} onClick={() => go(ep - 1)} title="Previous episode (P)"><SkipBack size={16} /> Previous</button>
               <button className="btn primary" disabled={!validEp || ep >= total} onClick={() => go(ep + 1)} title="Next episode (N)">Next <SkipForward size={16} /></button>
