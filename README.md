@@ -43,7 +43,7 @@ partial words, abbreviations, small typos). AniList fills in the rest after a sh
 - History and My List stay in your browser unless Firebase is set up (see `.env.example` and `firestore.rules`).
 
 ## Deploying on Vercel
-`vercel.json` and `api/available.mjs` provide what `server.mjs` does elsewhere. In the Vercel project,
+`vercel.json` and `api/available.js` provide what `server.mjs` does elsewhere. In the Vercel project,
 add the four `VITE_FIREBASE_*` variables from `.env.example` and redeploy (without them there is no
 sign-in). In Firebase, add the site's domain under Authentication > Settings > Authorized domains.
 
