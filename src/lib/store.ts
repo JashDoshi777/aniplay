@@ -104,13 +104,31 @@ export function toggleList(item: Saved) {
   } else myList.set([{ ...item, addedAt: Date.now() }, ...myList.get()])
 }
 
-export function removeHistory(id: number) {
+export function removeHistory(id: number, message = 'Removed from history') {
   const old = history.get()[id]
   markRemoved(`h:${id}`)
   const next = { ...history.get() }
   delete next[id]
   history.set(next)
-  if (old) showToast('Removed from history', () => history.set({ ...history.get(), [id]: { ...old, at: Date.now() } }))
+  if (old) showToast(message, () => history.set({ ...history.get(), [id]: { ...old, at: Date.now() } }))
+}
+
+/** Marks the episode in Continue watching as seen, then offers the next one, or drops the show if none is out. */
+export function finishEpisode(id: number, hasNext: boolean) {
+  const old = history.get()[id]
+  if (!old) return
+  const key = `${id}:${old.ep}`
+  const mark = marks.get()[key] ?? 0, share = watched.get()[key]
+  markEpisodes([key], true)
+  const next = { ...history.get() }
+  if (hasNext) next[id] = { ...old, ep: old.ep + 1, position: 0, duration: 0, at: Date.now() }
+  else { markRemoved(`h:${id}`); delete next[id] }
+  history.set(next)
+  showToast(hasNext ? `Episode ${old.ep} marked watched` : 'Marked watched and removed', () => {
+    history.set({ ...history.get(), [id]: { ...old, at: Date.now() } })
+    markEpisodes([key], mark > 0)
+    if (share !== undefined) watched.set({ ...watched.get(), [key]: share })
+  })
 }
 
 export interface Profile { name: string; avatar: string; banner: string; bio: string; genres: string[]; at: number }

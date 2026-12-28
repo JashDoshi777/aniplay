@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Info, Play, Plus, Check, Star, X } from 'lucide-react'
+import { Info, Play, Plus, Check, Star } from 'lucide-react'
 import { airedCount, fetchBrowse, fetchByIds, fetchHome, formatName, plain, titleOf, useAsync, type Media } from '../lib/anilist'
-import { history, marks, myList, profile, removeHistory, toggleList, watched, type Progress } from '../lib/store'
-import Confirm from '../components/Confirm'
+import { history, marks, myList, profile, toggleList, watched } from '../lib/store'
+import Continue from '../components/Continue'
 import { nextEpisode, useNewEpisodes } from '../lib/library'
 import { loadIndex, loadedIndex } from '../lib/search'
 import { recommend } from '../lib/recommend'
@@ -19,7 +19,7 @@ export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Rom
 
 export const saveable = (m: Media) => ({ id: m.id, title: titleOf(m), cover: m.coverImage.extraLarge, color: m.coverImage.color })
 
-function Hero({ items }: { items: Media[] }) {
+function Hero({ items, compact }: { items: Media[]; compact: boolean }) {
   const [i, setI] = useState(0)
   const [hover, setHover] = useState(false)
   const list = myList.use()
@@ -32,7 +32,7 @@ function Hero({ items }: { items: Media[] }) {
   if (!m) return null
   const saved = list.some((x) => x.id === m.id)
   return (
-    <section className="hero" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <section className={compact ? 'hero compact' : 'hero'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <AnimatePresence initial={false}>
         <motion.div key={m.id} className="hero-bg" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}
           style={{ '--wide': `url("${m.bannerImage ?? m.coverImage.extraLarge}")`, '--tall': `url("${m.coverImage.extraLarge}")` } as CSSProperties} />
@@ -125,44 +125,21 @@ export default function Home() {
   watched.use()
   marks.use()
   const config = useSite()
-  const [dropping, setDropping] = useState<Progress | null>(null)
   const show = (s: Section) => !config.hiddenSections.includes(s)
   const pins = config.featured.map((f) => f.id)
   const { data: pinned } = useAsync(() => fetchByIds(pins), [pins.join()])
   const resume = Object.values(hist).sort((a, b) => b.at - a.at).slice(0, 12)
+
+  const continuing = show('continue') && resume.length > 0
 
   if (error) return <Failed message={error} retry={reload} />
   if (!data) return <><div className="hero skeleton" /><div className="section"><div className="rail"><SkeletonCards /></div></div></>
 
   return (
     <>
-      <Hero items={[...new Map([...(pinned ?? []), ...data.trending.filter((m) => m.bannerImage)].map((m) => [m.id, m])).values()].slice(0, 6)} />
+      <Hero items={[...new Map([...(pinned ?? []), ...data.trending.filter((m) => m.bannerImage)].map((m) => [m.id, m])).values()].slice(0, 6)} compact={continuing} />
 
-      {show('continue') && resume.length > 0 && (
-        <Rail title="Continue watching">
-          {resume.map((p) => (
-            <div key={p.id} className="resume-item">
-              <Link to={p.duration && p.position / p.duration > 0.9 ? `/anime/${p.id}` : `/watch/${p.id}/${p.ep}`} className="resume glass">
-                <Img src={p.cover} color={p.color} />
-                <div>
-                  <strong>{p.title}</strong>
-                  <small>Episode {p.ep}</small>
-                  <span className="progress"><i style={{ width: `${p.duration ? (p.position / p.duration) * 100 : 0}%` }} /></span>
-                </div>
-                <Play size={16} fill="currentColor" />
-              </Link>
-              <button className="resume-x" onClick={() => setDropping(p)} aria-label={`Remove ${p.title} from Continue watching`}><X size={14} strokeWidth={2.6} /></button>
-            </div>
-          ))}
-        </Rail>
-      )}
-
-      <AnimatePresence>
-        {dropping && (
-          <Confirm title="Remove from Continue watching?" message={`${dropping.title} will leave this row. Episodes you finished stay marked as watched.`}
-            action="Remove" onConfirm={() => removeHistory(dropping.id)} onClose={() => setDropping(null)} />
-        )}
-      </AnimatePresence>
+      {continuing && <Continue items={resume} />}
 
       {show('newForYou') && <NewForYou />}
       {show('forYou') && <ForYou />}

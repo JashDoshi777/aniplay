@@ -630,11 +630,18 @@ body.in-theatre .tabbar, body.in-theatre .nav { display: none; }
 
 .resume-item { position: relative; flex: none; scroll-snap-align: start; }
 .resume-item .resume { height: 100%; }
-.resume-x { position: absolute; top: 7px; right: 7px; width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; background: var(--fill); color: var(--muted); transition: color .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
-.resume-x::after { content: ''; position: absolute; inset: -8px; }
-.resume-x:hover { color: var(--text); }
-.resume-item:hover .resume-x { transform: translateY(-3px); }
-@media (hover: none) { .resume-item:hover .resume-x { transform: none; } }
+.resume-btn { position: absolute; right: 7px; width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; background: var(--fill); color: var(--muted); transition: color .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.resume-btn::after { content: ''; position: absolute; inset: -6px; }
+.resume-btn:hover { color: var(--text); }
+.resume-x { top: 7px; }
+.resume-more { bottom: 7px; }
+.resume-item:hover .resume-btn { transform: translateY(-3px); }
+@media (hover: none) { .resume-item:hover .resume-btn { transform: none; } }
+/* With a mouse they wait for the card to be hovered or tabbed to; touch screens have no hover, so they stay. */
+@media (hover: hover) {
+  .resume-btn { opacity: 0; transition: opacity .15s, color .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+  .resume-item:hover .resume-btn, .resume-item:focus-within .resume-btn { opacity: 1; }
+}
 
 .scrim.alert-scrim { display: grid; place-items: center; padding: 24px; z-index: 80; }
 .alert { width: min(320px, 100%); border-radius: 18px; overflow: hidden; text-align: center; background: var(--surface); }
@@ -645,3 +652,56 @@ body.in-theatre .tabbar, body.in-theatre .nav { display: none; }
 .alert button + button { border-left: 1px solid var(--edge); }
 .alert button.danger { color: #ff453a; font-weight: 650; }
 .alert button:hover, .alert button:focus-visible { background: var(--fill); }
+
+/* ---- bottom sheet ---- */
+.sheet-grab > i { display: none; }
+.sheet-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-head button { flex: none; }
+.sheet-body { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body > * { flex: none; }
+.sheet-row { display: flex; align-items: center; gap: 12px; min-height: 50px; font-size: 16px; text-align: left; color: var(--text); }
+.sheet-row + .sheet-row { border-top: 1px solid var(--fill); }
+.sheet-row .end { margin-left: auto; }
+.sheet-row.danger { color: #ff453a; }
+.sheet-row:disabled { opacity: .5; }
+.filter-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 22px 16px; }
+.filter-sheet label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+.filter-sheet select { width: 100%; height: 44px; color: var(--text); }
+.filter-sheet .chips { grid-column: 1 / -1; padding: 4px 0 0; margin: 0; }
+.sheet-foot { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 22px 18px; background: var(--surface); border-top: 1px solid var(--fill); }
+.sheet-foot .btn { flex: 1; }
+.spotlight.sheet { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (max-width: 760px) {
+  .scrim.sheet-scrim { align-items: flex-end; padding: 0; }
+  .spotlight.sheet { width: 100%; max-height: 88dvh; border-radius: 22px 22px 0 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-grab { touch-action: none; cursor: grab; }
+  .sheet-grab > i { display: block; width: 38px; height: 5px; margin: 8px auto 0; border-radius: 9px; background: var(--muted); opacity: .5; }
+  .sheet-head { padding-top: 6px; }
+}
+
+/* ---- browse, detail and list controls ---- */
+.filter-btn b { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--text); color: var(--on-text); font-size: 12px; display: grid; place-items: center; }
+.chips .chip.on svg { margin-left: 4px; vertical-align: -2px; }
+.play-block { display: flex; flex-direction: column; gap: 7px; }
+.play-progress { display: flex; align-items: center; gap: 10px; }
+.play-progress .progress { flex: 1; }
+.play-progress small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.list-head .import { align-items: flex-end; }
+.list-tools { align-items: center; }
+.list-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: min(100%, 520px); }
+.list-tabs button { display: flex; flex-direction: column; align-items: center; padding: 8px 2px; border-radius: 10px; background: var(--fill); color: var(--muted); font-size: 12px; font-weight: 600; }
+.list-tabs strong { font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; }
+.list-tabs button.on { background: var(--text); color: var(--on-text); }
+.list-tabs button.on strong { color: var(--on-text); }
+.grid.library .progress { display: block; margin-top: 6px; }
+@media (max-width: 760px) {
+  .list-head .import form { justify-content: flex-end; }
+  .detail-info .play-block { width: 100%; }
+  .detail-info .actions { width: 100%; }
+  .detail-info .actions > .btn { flex: 1; padding: 0 10px; gap: 6px; font-size: 14px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  /* Leave room for Continue watching on the first screen. */
+  .hero.compact { height: clamp(440px, 66svh, 640px); }
+}

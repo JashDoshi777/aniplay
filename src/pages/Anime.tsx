@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, Clapperboard, Play, Plus, Star } from 'lucide-react'
+import { Check, ChevronDown, Clapperboard, Play, Plus, Share, Star, Trash2 } from 'lucide-react'
 import { airedCount, fetchDetail, fetchFranchise, formatName, plain, titleOf, useAsync, type Detail, type Media } from '../lib/anilist'
-import { history, marks, myList, setStatus, STATUSES, toggleList, watched, type Status } from '../lib/store'
+import { history, marks, myList, setStatus, STATUSES, toggleList, watched } from '../lib/store'
 import { nextEpisode } from '../lib/library'
+import { timeLeft, watchedShare } from '../lib/progress'
+import { share } from '../lib/share'
 import Sheet from '../components/Sheet'
 import { useSite } from '../lib/site'
 import { Card, Failed, Img, Rail } from '../components/Cards'
@@ -56,6 +58,7 @@ export default function Anime() {
   watched.use()
   marks.use()
   const [trailer, setTrailer] = useState(false)
+  const [listMenu, setListMenu] = useState(false)
   const { features } = useSite()
 
   if (error) return <Failed message={error} retry={reload} />
@@ -68,6 +71,7 @@ export default function Anime() {
   const recs = m.recommendations.nodes.flatMap((r) => (r.mediaRecommendation && !r.mediaRecommendation.isAdult ? [r.mediaRecommendation] : []))
   const next = m.nextAiringEpisode
   const resume = total > 0 ? nextEpisode(m.id, total) : 1
+  const started = progress && progress.ep === resume && timeLeft(progress) ? progress : null
   const video = m.trailer?.site === 'youtube' && /^[\w-]{6,20}$/.test(m.trailer.id) ? m.trailer.id : null
 
   return (
@@ -96,14 +100,22 @@ export default function Anime() {
           <button className="link" onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read more'}</button>
           {next && <NextEpisode episode={next.episode} airingAt={next.airingAt} />}
           <div className="actions">
-            {total > 0 && <Link to={`/watch/${m.id}/${resume}`} className="btn primary"><Play size={17} fill="currentColor" /> {progress || resume > 1 ? `Resume episode ${resume}` : 'Play'}</Link>}
-            <button className="btn glass" onClick={() => toggleList(saveable(m))}>{saved ? <Check size={17} /> : <Plus size={17} />} {saved ? 'In My List' : 'My List'}</button>
-            {entry && (
-              <select className="select glass status" value={entry.status ?? 'planning'} onChange={(e) => setStatus(m.id, e.target.value as Status)} aria-label="List status">
-                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
+            {total > 0 && (
+              <div className="play-block">
+                <Link to={`/watch/${m.id}/${resume}`} className="btn primary"><Play size={17} fill="currentColor" /> {progress || resume > 1 ? `Resume episode ${resume}` : 'Play'}</Link>
+                {started && (
+                  <div className="play-progress">
+                    <span className="progress"><i style={{ width: `${watchedShare(started) * 100}%` }} /></span>
+                    <small>{timeLeft(started)}</small>
+                  </div>
+                )}
+              </div>
             )}
+            {entry
+              ? <button className="btn glass" onClick={() => setListMenu(true)} aria-haspopup="dialog"><Check size={17} /> {STATUSES.find((s) => s.value === (entry.status ?? 'planning'))?.label} <ChevronDown size={15} /></button>
+              : <button className="btn glass" onClick={() => toggleList(saveable(m))}><Plus size={17} /> My List</button>}
             {video && features.trailers && <button className="btn glass" onClick={() => setTrailer(true)}><Clapperboard size={17} /> Trailer</button>}
+            <button className="btn glass" onClick={() => share(titleOf(m), `${location.origin}/anime/${m.id}`)}><Share size={17} /> Share</button>
           </div>
         </div>
       </div>
@@ -114,6 +126,20 @@ export default function Anime() {
             <div className="trailer">
               <iframe src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1`} title={`${titleOf(m)} trailer`}
                 allow="autoplay; fullscreen; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {listMenu && entry && (
+          <Sheet title="My List" onClose={() => setListMenu(false)}>
+            <div className="sheet-rows">
+              {STATUSES.map((s) => {
+                const on = (entry.status ?? 'planning') === s.value
+                return <button key={s.value} className="sheet-row" aria-pressed={on} onClick={() => { setStatus(m.id, s.value); setListMenu(false) }}>{s.label} {on && <Check size={18} className="end" />}</button>
+              })}
+              <button className="sheet-row danger" onClick={() => { toggleList(saveable(m)); setListMenu(false) }}><Trash2 size={17} /> Remove from My List</button>
             </div>
           </Sheet>
         )}

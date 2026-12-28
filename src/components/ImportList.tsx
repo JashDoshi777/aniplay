@@ -26,7 +26,7 @@ export default function ImportList() {
 
   return (
     <div className="import">
-      <button className="btn glass" onClick={() => setOpen(!open)} aria-expanded={open}><Download size={16} /> Import from AniList</button>
+      <button className="btn glass" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Import from AniList"><Download size={16} /> Import</button>
       {open && (
         <form onSubmit={run}>
           <input className="select glass" value={name} onChange={(e) => setName(e.target.value)} placeholder="AniList username" aria-label="AniList username"

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { SlidersHorizontal, X } from 'lucide-react'
+import Sheet from '../components/Sheet'
 import { fetchBrowse, useAsync, type Media } from '../lib/anilist'
 import { loadIndex, loadedIndex, search } from '../lib/search'
 import { useSite } from '../lib/site'
@@ -10,6 +12,10 @@ import { Card, Failed, Segmented, SkeletonCards } from '../components/Cards'
 import { GENRES } from './Home'
 
 type Sort = 'TRENDING_DESC' | 'POPULARITY_DESC' | 'SCORE_DESC' | 'START_DATE_DESC'
+
+const FORMATS: Record<string, string> = { TV: 'TV', MOVIE: 'Movies', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Specials' }
+const SEASONS: Record<string, string> = { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' }
+const STATES: Record<string, string> = { RELEASING: 'Airing', FINISHED: 'Finished', NOT_YET_RELEASED: 'Upcoming' }
 
 // Remembered outside the component, so "back" returns to the same place in the list.
 const loadedPages = new Map<string, number>()
@@ -56,6 +62,17 @@ export default function Browse() {
     ? { media: [...local, ...(remote?.media.filter((m) => !local.some((l) => l.id === m.id)) ?? [])], more: remote?.more ?? false }
     : remote
   const thisYear = new Date().getFullYear()
+  const [filtering, setFiltering] = useState(false)
+  const active = [
+    { key: 'genre', label: genre }, { key: 'format', label: FORMATS[format] }, { key: 'year', label: year ? String(year) : '' },
+    { key: 'season', label: SEASONS[season] }, { key: 'status', label: STATES[status] },
+  ].filter((f) => f.label)
+  const reset = () => {
+    const next = new URLSearchParams(params)
+    for (const k of ['genre', 'format', 'year', 'season', 'status']) next.delete(k)
+    setParams(next, { replace: true })
+  }
+  const choices = (map: Record<string, string>) => Object.entries(map).map(([v, label]) => <option key={v} value={v}>{label}</option>)
 
   return (
     <div className="page">
@@ -65,23 +82,38 @@ export default function Browse() {
         {!q && <Segmented id="sort" value={sort} onChange={(v) => set('sort', v)} options={[
           { value: 'TRENDING_DESC', label: 'Trending' }, { value: 'POPULARITY_DESC', label: 'Popular' },
           { value: 'SCORE_DESC', label: 'Top rated' }, { value: 'START_DATE_DESC', label: 'Newest' }]} />}
-        <select className="select glass" value={format} onChange={(e) => set('format', e.target.value)} aria-label="Format">
-          <option value="">All formats</option><option value="TV">TV</option><option value="MOVIE">Movies</option><option value="OVA">OVA</option><option value="ONA">ONA</option><option value="SPECIAL">Specials</option>
-        </select>
-        <select className="select glass" value={year || ''} onChange={(e) => set('year', e.target.value)} aria-label="Year">
-          <option value="">Any year</option>
-          {Array.from({ length: thisYear - 1979 }, (_, i) => thisYear - i).map((y) => <option key={y}>{y}</option>)}
-        </select>
-        <select className="select glass" value={season} onChange={(e) => set('season', e.target.value)} aria-label="Season">
-          <option value="">Any season</option><option value="WINTER">Winter</option><option value="SPRING">Spring</option><option value="SUMMER">Summer</option><option value="FALL">Fall</option>
-        </select>
-        <select className="select glass" value={status} onChange={(e) => set('status', e.target.value)} aria-label="Status">
-          <option value="">Any status</option><option value="RELEASING">Airing</option><option value="FINISHED">Finished</option><option value="NOT_YET_RELEASED">Upcoming</option>
-        </select>
+        <button className="btn glass filter-btn" onClick={() => setFiltering(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={16} /> Filters {active.length > 0 && <b>{active.length}</b>}
+        </button>
       </div>
-      <div className="chips flush">
-        {['', ...GENRES].map((g) => <button key={g} className={g === genre ? 'chip glass on' : 'chip glass'} onClick={() => set('genre', g)}>{g || 'All genres'}</button>)}
-      </div>
+      {active.length > 0 && (
+        <div className="chips flush wrap">
+          {active.map((f) => <button key={f.key} className="chip glass on" onClick={() => set(f.key, '')} aria-label={`Remove filter ${f.label}`}>{f.label} <X size={13} /></button>)}
+          <button className="link" onClick={reset}>Reset</button>
+        </div>
+      )}
+      <AnimatePresence>
+        {filtering && (
+          <Sheet title="Filters" onClose={() => setFiltering(false)}>
+            <div className="filter-sheet">
+              <label>Format<select className="select glass" value={format} onChange={(e) => set('format', e.target.value)}><option value="">All formats</option>{choices(FORMATS)}</select></label>
+              <label>Year<select className="select glass" value={year || ''} onChange={(e) => set('year', e.target.value)}>
+                <option value="">Any year</option>
+                {Array.from({ length: thisYear - 1979 }, (_, i) => thisYear - i).map((y) => <option key={y}>{y}</option>)}
+              </select></label>
+              <label>Season<select className="select glass" value={season} onChange={(e) => set('season', e.target.value)}><option value="">Any season</option>{choices(SEASONS)}</select></label>
+              <label>Status<select className="select glass" value={status} onChange={(e) => set('status', e.target.value)}><option value="">Any status</option>{choices(STATES)}</select></label>
+              <div className="chips flush wrap">
+                {['', ...GENRES].map((g) => <button key={g} className={g === genre ? 'chip glass on' : 'chip glass'} aria-pressed={g === genre} onClick={() => set('genre', g)}>{g || 'All genres'}</button>)}
+              </div>
+            </div>
+            <div className="sheet-foot">
+              <button className="btn glass" disabled={!active.length} onClick={reset}>Reset</button>
+              <button className="btn primary" onClick={() => setFiltering(false)}>Show results</button>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
       {error && !local.length && <Failed message={error} retry={reload} />}
       <div className="grid">
         {view?.media.map((m, i) => (
