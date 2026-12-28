@@ -751,3 +751,14 @@ body.in-theatre .tabbar, body.in-theatre .nav { display: none; }
 .shield .shield-next { position: absolute; top: 10px; right: 10px; height: 38px; padding: 0 14px; border-radius: 10px; background: rgba(0, 0, 0, .75); font-size: 13px; font-weight: 700; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
 /* Not tappable straight away: the second tap of a double-tap must not land on it and change episode. */
 .shield.on .shield-next { opacity: 1; visibility: visible; transition: opacity .25s .35s, visibility 0s .35s; }
+
+/* ---- schedule, search and install extras ---- */
+.schedule-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.schedule-tools .mine-only { align-self: center; margin: 0 0 0 auto; }
+.now-line { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; color: #ff453a; scroll-margin-top: calc(90px + env(safe-area-inset-top)); }
+.now-line::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .5; }
+.spot-item { position: relative; display: flex; min-width: 0; }
+.spot-item .spot-row { flex: 1; min-width: 0; padding-right: 52px; }
+.spot-add { position: absolute; right: 8px; bottom: 10px; width: 36px; height: 36px; background: var(--fill); }
+.remind { display: inline-flex; align-items: center; gap: 6px; }
+.settings section > .btn { align-self: flex-start; }

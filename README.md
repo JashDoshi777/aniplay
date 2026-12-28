@@ -34,6 +34,9 @@ partial words, abbreviations, small typos). AniList fills in the rest after a sh
 - "New episodes for you" and "For you" rows on Home; "My shows only" on the Schedule.
 - Mark episodes watched or not watched; Browse filters by season and status; trailers.
 - Watch page keys: N next episode, P previous (when the video itself isn't focused).
+- Touch: double-tap the sides of the no-ad player to skip 10 seconds; press and hold a poster or episode for a menu; swipe the Home banner and pop-up panels.
+- Add upcoming episodes to a calendar (from Schedule or an anime page), add to My List from search, install as an app, and export your list and history (You tab).
+- New-episode push notifications are not built: they need a server that knows what each person follows.
 
 ## Good to know
 - Zokoanime links use MyAnimeList ids (its AniList-id links returned "not found" when tested).

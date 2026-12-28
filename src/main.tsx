@@ -5,10 +5,12 @@ import App from './App'
 import './styles.css'
 import { startCloud } from './lib/cloud'
 import { watchSite } from './lib/site'
+import { watchInstall } from './lib/install'
 
 void startCloud().catch((e) => console.error('Cloud sync unavailable', e))
 
 watchSite()
+watchInstall()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}))

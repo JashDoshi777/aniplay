@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, ChevronDown, Clapperboard, Play, Plus, Share, Star, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, CalendarPlus, Clapperboard, Play, Plus, Share, Star, Trash2 } from 'lucide-react'
 import { airedCount, fetchDetail, fetchFranchise, formatName, plain, titleOf, useAsync, type Detail, type Media } from '../lib/anilist'
 import { history, marks, myList, setStatus, STATUSES, toggleList, watched } from '../lib/store'
 import { nextEpisode } from '../lib/library'
 import { timeLeft, watchedShare } from '../lib/progress'
 import { share } from '../lib/share'
 import { flightTo, land } from '../lib/flight'
+import { calendarFile } from '../lib/calendar'
+import { download } from '../lib/download'
 import Sheet from '../components/Sheet'
 import { useSite } from '../lib/site'
 import { Card, Failed, Img, Rail } from '../components/Cards'
@@ -105,6 +107,11 @@ export default function Anime() {
           <p className={more ? 'synopsis open' : 'synopsis'}>{plain(m.description) || 'No description yet.'}</p>
           <button className="link" onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read more'}</button>
           {next && <NextEpisode episode={next.episode} airingAt={next.airingAt} />}
+          {next && next.airingAt > Date.now() / 1000 && (
+            <button className="link remind" onClick={() => download(`aniplay-episode-${next.episode}.ics`, 'text/calendar', calendarFile([{ id: m.id, episode: next.episode, title: titleOf(m), airingAt: next.airingAt, minutes: m.duration ?? undefined }], location.origin))}>
+              <CalendarPlus size={15} /> Add to calendar
+            </button>
+          )}
           <div className="actions">
             {total > 0 && (
               <div className="play-block">

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Camera, Check, ChevronDown, Image as ImageIcon, LogOut, Search } from 'lucide-react'
+import { Camera, Check, ChevronDown, Image as ImageIcon, LogOut, Search, Download, Smartphone } from 'lucide-react'
+import { download } from '../lib/download'
+import { install, needsIosHint, useCanInstall } from '../lib/install'
 import { fetchBrowse, fetchCharacters, titleOf, useAsync } from '../lib/anilist'
 import { history, marks, myList, prefs, profile, saveProfile, theme, watched } from '../lib/store'
 import { useSite } from '../lib/site'
@@ -110,6 +112,9 @@ export default function Profile() {
   const mode = theme.use()
   const { features } = useSite()
   const isAdmin = useIsAdmin()
+  const canInstall = useCanInstall()
+  const exportData = () => download(`aniplay-${new Date().toISOString().slice(0, 10)}.json`, 'application/json',
+    JSON.stringify({ exportedAt: new Date().toISOString(), list, history: hist, watched: seen, marks: marked }, null, 2))
 
   const name = me.name || user?.name || 'You'
   const avatar = me.avatar || user?.photo
@@ -180,6 +185,16 @@ export default function Profile() {
           <h2>Favourite genres</h2>
           <div className="chips flush wrap">{GENRES.map((g) => <button key={g} className={me.genres.includes(g) ? 'chip glass on' : 'chip glass'} onClick={() => toggleGenre(g)}>{g}</button>)}</div>
           {me.genres.length > 0 && <div className="genre-links">{me.genres.map((g) => <Link key={g} className="link" to={`/browse?genre=${encodeURIComponent(g)}`}>Browse {g}</Link>)}</div>}
+        </section>
+      </div>
+
+      <div className="settings">
+        <section>
+          <h2>App and data</h2>
+          {canInstall && <button className="btn glass" onClick={() => install()}><Smartphone size={16} /> Install Aniplay</button>}
+          {needsIosHint() && <p className="note">To install on iPhone or iPad, open this page in Safari, tap Share, then “Add to Home Screen”.</p>}
+          <button className="btn glass" disabled={!list.length && !Object.keys(hist).length} onClick={exportData}><Download size={16} /> Export my list and history</button>
+          <small>A file with your list, progress and watched episodes.</small>
         </section>
       </div>
 

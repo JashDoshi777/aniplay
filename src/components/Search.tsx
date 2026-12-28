@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Clock, Search as Icon, Star, X } from 'lucide-react'
+import { Check, Clock, Plus, Search as Icon, Star, X } from 'lucide-react'
+import { myList, toggleList } from '../lib/store'
 import { fetchSearch, formatName, titleOf, type Media } from '../lib/anilist'
 import { useSite } from '../lib/site'
 import { allowed } from '../lib/siteConfig'
@@ -48,6 +49,7 @@ export default function Search({ onClose }: { onClose: () => void }) {
 
   // Local matches update on every keystroke; AniList fills in everything else shortly after.
   const config = useSite()
+  const saved = new Set(myList.use().map((x) => x.id))
   const local = useMemo(() => (index ? search(index.filter((e) => allowed(config, e.id, e.isAdult)), term) : []), [index, term, config])
 
   useEffect(() => {
@@ -139,7 +141,8 @@ export default function Search({ onClose }: { onClose: () => void }) {
           )}
           {!index && !typed && !loading && <p className="empty">Start typing to search.</p>}
           {results.map((m, i) => (
-            <button key={m.id} id={`result-${m.id}`} role="option" aria-selected={i === active} tabIndex={-1}
+            <div key={m.id} className="spot-item">
+            <button id={`result-${m.id}`} role="option" aria-selected={i === active} tabIndex={-1}
               className={i === active ? 'spot-row active' : 'spot-row'} onMouseMove={() => setActive(i)} onClick={() => open(m.id)}>
               <Img src={m.cover} color={m.color} />
               <span>
@@ -149,6 +152,11 @@ export default function Search({ onClose }: { onClose: () => void }) {
               </span>
               {m.score > 0 && <b className="score"><Star size={12} fill="currentColor" />{(m.score / 10).toFixed(1)}</b>}
             </button>
+            <button className="icon-btn spot-add" onMouseDown={(e) => e.preventDefault()} onClick={() => toggleList({ id: m.id, title: m.title, cover: m.cover, color: m.color })}
+              aria-label={saved.has(m.id) ? `Remove ${m.title} from My List` : `Add ${m.title} to My List`} aria-pressed={saved.has(m.id)}>
+              {saved.has(m.id) ? <Check size={17} /> : <Plus size={17} />}
+            </button>
+            </div>
           ))}
         </div>
       </motion.div>

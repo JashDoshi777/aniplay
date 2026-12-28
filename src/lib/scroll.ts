@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
 const positions = new Map<string, number>()
+let back = false
+// Pages can't ask the router this: inside the animated <Routes> everything reports "POP".
+export const cameBack = () => back
 
 /** New pages start at the top; "back" returns to where you were. */
 export function useScrollMemory() {
@@ -17,6 +20,7 @@ export function useScrollMemory() {
   }, [key])
 
   useLayoutEffect(() => {
+    back = type === 'POP' && key !== 'default' // the first page opened is also "POP"
     const target = type === 'POP' ? positions.get(key) : undefined
     if (target === undefined) return void scrollTo(0, 0)
     // The page fills in after its data arrives, so wait until it is tall enough.

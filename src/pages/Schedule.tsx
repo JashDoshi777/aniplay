@@ -5,7 +5,7 @@ export default function SchedulePage() {
   return (
     <div className="page narrow">
       <h1 className="title">Schedule</h1>
-      <p className="note">Japanese broadcast times shown in your time ({zone}). The video can take a few hours longer to appear. “Estimated” means no date has been announced, so it’s shown a week after the last episode.</p>
+      <p className="note">Times are in your time zone ({zone}). Video can follow a few hours later.</p>
       <Schedule />
     </div>
   )
