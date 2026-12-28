@@ -147,7 +147,8 @@ export async function startCloud() {
         await auth.signInWithPopup(session, new auth.GoogleAuthProvider())
       } catch (e) {
         const code = (e as { code?: string }).code
-        if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') emit({ error: `Sign-in failed (${code}).` })
+        if (code === 'auth/popup-blocked') emit({ error: 'Your browser blocked the sign-in window. Allow pop-ups for this site, pause any ad blocker, then try again.' })
+        else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') emit({ error: `Sign-in failed (${code}).` })
       }
     },
     signOut: async () => {

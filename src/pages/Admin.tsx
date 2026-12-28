@@ -64,8 +64,9 @@ async function readStats(): Promise<Stats> {
     const u = d.data()
     const list = (Array.isArray(u.list) ? u.list : []) as { title: string }[]
     const history = Object.values((u.history ?? {}) as Record<string, { title: string; at: number }>)
+    // Older records hold this as a map, newer ones as text.
     let progress: Record<string, number> = {}
-    try { progress = JSON.parse(u.watched ?? '{}') } catch { /* one bad record shouldn't hide the rest */ }
+    try { progress = typeof u.watched === 'string' ? JSON.parse(u.watched) : (u.watched ?? {}) } catch { /* one bad record shouldn't hide the rest */ }
     saved.push(...list.map((x) => x.title))
     watched.push(...history.map((x) => x.title))
     return {
