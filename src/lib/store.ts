@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { showToast } from './toast'
 
 export type Status = 'watching' | 'planning' | 'completed' | 'dropped'
 export const STATUSES: { value: Status; label: string }[] = [
@@ -8,7 +9,7 @@ export const STATUSES: { value: Status; label: string }[] = [
 export interface Saved { id: number; title: string; cover: string; color: string | null; addedAt?: number; updatedAt?: number; status?: Status }
 export interface Progress extends Saved { ep: number; position: number; duration: number; at: number }
 
-function persisted<T>(key: string, initial: T) {
+export function persisted<T>(key: string, initial: T) {
   // A value of the wrong shape (old version, manual edit) would crash every page that reads it.
   const parse = (raw: string | null): T => {
     if (!raw) return initial
@@ -89,17 +90,27 @@ export const removed = persisted<Record<string, number>>('aniplay:removed', {})
 const markRemoved = (key: string) => removed.set({ ...removed.get(), [key]: Date.now() })
 
 export function toggleList(item: Saved) {
-  if (myList.get().some((x) => x.id === item.id)) {
+  const at = myList.get().findIndex((x) => x.id === item.id)
+  if (at >= 0) {
+    const old = myList.get()[at]
     markRemoved(`l:${item.id}`)
     myList.set(myList.get().filter((x) => x.id !== item.id))
+    showToast('Removed from My List', () => {
+      if (myList.get().some((x) => x.id === old.id)) return
+      const next = [...myList.get()]
+      next.splice(at, 0, { ...old, updatedAt: Date.now() }) // newer than the removal, so it survives sync
+      myList.set(next)
+    })
   } else myList.set([{ ...item, addedAt: Date.now() }, ...myList.get()])
 }
 
 export function removeHistory(id: number) {
+  const old = history.get()[id]
   markRemoved(`h:${id}`)
   const next = { ...history.get() }
   delete next[id]
   history.set(next)
+  if (old) showToast('Removed from history', () => history.set({ ...history.get(), [id]: { ...old, at: Date.now() } }))
 }
 
 export interface Profile { name: string; avatar: string; banner: string; bio: string; genres: string[]; at: number }

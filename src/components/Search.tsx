@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Clock, Search as Icon, Star, X } from 'lucide-react'
 import { fetchSearch, formatName, titleOf, type Media } from '../lib/anilist'
+import { useSite } from '../lib/site'
+import { allowed } from '../lib/siteConfig'
 import { useCloseRequest } from '../lib/back'
 import { loadIndex, loadedIndex, normalize, search, type Entry } from '../lib/search'
 import { Img } from './Cards'
@@ -45,7 +47,8 @@ export default function Search({ onClose }: { onClose: () => void }) {
   useEffect(() => { loadIndex().then(setIndex, () => {}) }, [])
 
   // Local matches update on every keystroke; AniList fills in everything else shortly after.
-  const local = useMemo(() => (index ? search(index, term) : []), [index, term])
+  const config = useSite()
+  const local = useMemo(() => (index ? search(index.filter((e) => allowed(config, e.id, e.isAdult)), term) : []), [index, term, config])
 
   useEffect(() => {
     if (typed.length < 2) return
@@ -61,12 +64,12 @@ export default function Search({ onClose }: { onClose: () => void }) {
 
   const waiting = typed.length >= 2 && remote.term !== term
   const results = useMemo(() => {
-    if (!typed) return index?.slice(0, 18) ?? []
+    if (!typed) return index?.filter((e) => allowed(config, e.id, e.isAdult)).slice(0, 18) ?? []
     const extra = remote.term === term ? remote.media.filter((m) => !local.some((l) => l.id === m.id)) : []
     const all = [...local, ...extra]
     const exact = all.filter((m) => normalize(m.title) === typed)
     return [...exact, ...all.filter((m) => !exact.includes(m))]
-  }, [index, typed, term, local, remote])
+  }, [index, typed, term, local, remote, config])
 
   useEffect(() => { setActive(0); if (list.current) list.current.scrollTop = 0 }, [term])
   // Braces matter: Chrome's scrollIntoView can return a Promise, which React would treat as a cleanup.

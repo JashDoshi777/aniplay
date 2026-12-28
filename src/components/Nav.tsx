@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
-import { Bookmark, CalendarDays, Compass, Home, Moon, Search, Sun } from 'lucide-react'
+import { Bookmark, CalendarDays, Compass, Home, Moon, Search, Sun, UserRound } from 'lucide-react'
 import { theme } from '../lib/store'
 import { useNewEpisodes } from '../lib/library'
 import Account from './Account'
+import { useSite } from '../lib/site'
 
 const links = [
   { to: '/', label: 'Home', Icon: Home },
@@ -28,6 +29,7 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
   const mode = theme.use()
   const [scrolled, setScrolled] = useState(false)
   const fresh = useNewEpisodes().length
+  const { features } = useSite()
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 24)
     f()
@@ -35,8 +37,8 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
     return () => removeEventListener('scroll', f)
   }, [])
 
-  const tabs = (group: string) =>
-    links.map(({ to, label, Icon }) => (
+  const tabs = (group: string, extra: typeof links = []) =>
+    [...links.filter((l) => features.schedule || l.to !== '/schedule'), ...extra].map(({ to, label, Icon }) => (
       <NavLink key={to} to={to} end={to === '/'} className="tab">
         {({ isActive }) => (
           <>
@@ -67,7 +69,7 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
           <Account />
         </div>
       </header>
-      <nav className="tabbar glass">{tabs('bottom-pill')}</nav>
+      <nav className="tabbar glass">{tabs('bottom-pill', [{ to: '/profile', label: 'You', Icon: UserRound }])}</nav>
     </>
   )
 }

@@ -2,13 +2,15 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Info, Play, Plus, Check, Star } from 'lucide-react'
-import { airedCount, fetchBrowse, fetchHome, formatName, plain, titleOf, useAsync, type Media } from '../lib/anilist'
+import { airedCount, fetchBrowse, fetchByIds, fetchHome, formatName, plain, titleOf, useAsync, type Media } from '../lib/anilist'
 import { history, marks, myList, profile, toggleList, watched } from '../lib/store'
 import { nextEpisode, useNewEpisodes } from '../lib/library'
 import { loadIndex, loadedIndex } from '../lib/search'
 import { recommend } from '../lib/recommend'
 import { asMedia } from '../lib/media'
 import Schedule from '../components/Schedule'
+import { useSite } from '../lib/site'
+import { allowed, type Section } from '../lib/siteConfig'
 import { Countdown } from '../components/Countdown'
 import { Card, Failed, Img, Rail, Segmented, SkeletonCards } from '../components/Cards'
 
@@ -100,12 +102,13 @@ function NewForYou() {
 
 function ForYou() {
   const list = myList.use(), hist = history.use(), me = profile.use()
+  const config = useSite()
   const [index, setIndex] = useState(loadedIndex)
   useEffect(() => { loadIndex().then(setIndex, () => {}) }, [])
   if (!index) return null
   const dropped = list.filter((x) => x.status === 'dropped').map((x) => x.id)
   const seen = [...new Set([...list.map((x) => x.id), ...Object.values(hist).map((p) => p.id)])]
-  const { picks, genres } = recommend(index, { favourites: me.genres, liked: seen.filter((id) => !dropped.includes(id)), dropped, seen })
+  const { picks, genres } = recommend(index.filter((e) => allowed(config, e.id)), { favourites: me.genres, liked: seen.filter((id) => !dropped.includes(id)), dropped, seen })
   if (!picks.length) return null
   return (
     <Rail title={`For you · ${genres.join(', ')}`}>
@@ -120,6 +123,10 @@ export default function Home() {
   const hist = history.use()
   watched.use()
   marks.use()
+  const config = useSite()
+  const show = (s: Section) => !config.hiddenSections.includes(s)
+  const pins = config.featured.map((f) => f.id)
+  const { data: pinned } = useAsync(() => fetchByIds(pins), [pins.join()])
   const resume = Object.values(hist).sort((a, b) => b.at - a.at).slice(0, 12)
 
   if (error) return <Failed message={error} retry={reload} />
@@ -127,9 +134,9 @@ export default function Home() {
 
   return (
     <>
-      <Hero items={data.trending.filter((m) => m.bannerImage).slice(0, 6)} />
+      <Hero items={[...new Map([...(pinned ?? []), ...data.trending.filter((m) => m.bannerImage)].map((m) => [m.id, m])).values()].slice(0, 6)} />
 
-      {resume.length > 0 && (
+      {show('continue') && resume.length > 0 && (
         <Rail title="Continue watching">
           {resume.map((p) => (
             <Link key={p.id} to={p.duration && p.position / p.duration > 0.9 ? `/anime/${p.id}` : `/watch/${p.id}/${p.ep}`} className="resume glass">
@@ -145,10 +152,10 @@ export default function Home() {
         </Rail>
       )}
 
-      <NewForYou />
-      <ForYou />
+      {show('newForYou') && <NewForYou />}
+      {show('forYou') && <ForYou />}
 
-      <section className="section">
+      {show('top10') && <section className="section">
         <div className="section-head">
           <h2>Top 10</h2>
           <Segmented id="top10" value={tab} onChange={setTab} options={[{ value: 'trending', label: 'Today' }, { value: 'popular', label: 'Most watched' }, { value: 'top', label: 'Top rated' }]} />
@@ -158,24 +165,24 @@ export default function Home() {
             <div className="ranked" key={m.id}><span className="num">{i + 1}</span><Card media={m} /></div>
           ))}
         </motion.div>
-      </section>
+      </section>}
 
-      {data.latest.length > 0 && (
+      {show('latest') && data.latest.length > 0 && (
         <Rail title="New episodes">
           {data.latest.map((l) => <Card key={l.media.id} media={l.media} badge={`EP ${l.episode}`} />)}
         </Rail>
       )}
-      <Rail title="Trending now" to="/browse?sort=TRENDING_DESC">{data.trending.map((m) => <Card key={m.id} media={m} />)}</Rail>
-      <Rail title="Popular this season">{data.season.map((m) => <Card key={m.id} media={m} />)}</Rail>
-      <section className="section pad">
+      {show('trending') && <Rail title="Trending now" to="/browse?sort=TRENDING_DESC">{data.trending.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('season') && <Rail title="Popular this season">{data.season.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('airing') && config.features.schedule && <section className="section pad">
         <div className="section-head flush"><h2>Airing next</h2><Link to="/schedule" className="see-all">Full schedule</Link></div>
         <Schedule preview />
-      </section>
-      <ByGenre />
-      <Rail title="All-time favourites" to="/browse?sort=POPULARITY_DESC">{data.popular.map((m) => <Card key={m.id} media={m} />)}</Rail>
-      <Rail title="Highest rated" to="/browse?sort=SCORE_DESC">{data.top.map((m) => <Card key={m.id} media={m} />)}</Rail>
-      <Rail title="Movie night" to="/browse?format=MOVIE">{data.movies.map((m) => <Card key={m.id} media={m} />)}</Rail>
-      <Rail title="Coming soon">{data.upcoming.map((m) => <Card key={m.id} media={m} badge="Soon" />)}</Rail>
+      </section>}
+      {show('genres') && <ByGenre />}
+      {show('popular') && <Rail title="All-time favourites" to="/browse?sort=POPULARITY_DESC">{data.popular.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('top') && <Rail title="Highest rated" to="/browse?sort=SCORE_DESC">{data.top.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('movies') && <Rail title="Movie night" to="/browse?format=MOVIE">{data.movies.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('upcoming') && <Rail title="Coming soon">{data.upcoming.map((m) => <Card key={m.id} media={m} badge="Soon" />)}</Rail>}
     </>
   )
 }

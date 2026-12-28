@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronLeft, SkipBack, SkipForward } from 'lucide-react'
+import { ChevronLeft, SkipBack, SlidersHorizontal, SkipForward } from 'lucide-react'
 import { airedCount, episodeInfo, fetchDetail, titleOf, useAsync } from '../lib/anilist'
 import { history, myList, prefs, saveProgress, setStatus } from '../lib/store'
 import { Failed, Segmented } from '../components/Cards'
 import Shield from '../components/Shield'
+import Sheet from '../components/Sheet'
+import { useSite } from '../lib/site'
 import Episodes from '../components/Episodes'
 import { NextEpisode } from '../components/Countdown'
 import { saveable } from './Home'
@@ -32,6 +34,9 @@ export default function Watch() {
   const { data: m, error, reload } = useAsync(() => fetchDetail(id), [id])
   const [consent, setConsent] = useState(false)
   const settings = prefs.use()
+  const { noAd } = useSite()
+  const shield = noAd === 'choice' ? settings.shield : noAd === 'on'
+  const [options, setOptions] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const [reloads, setReloads] = useState(0)
@@ -209,13 +214,14 @@ export default function Watch() {
             ) : !track ? (
               <div className="unavailable"><div className="spinner" /></div>
             ) : (
-              <iframe key={`${id}-${ep}-${track}-${reloads}`} tabIndex={settings.shield ? -1 : 0} ref={frame} src={src} title={`${titleOf(m)} episode ${ep}`} allow="fullscreen; autoplay" allowFullScreen
+              <iframe key={`${id}-${ep}-${track}-${reloads}`} tabIndex={shield ? -1 : 0} ref={frame} src={src} title={`${titleOf(m)} episode ${ep}`} allow="fullscreen; autoplay" allowFullScreen
                 referrerPolicy="origin"
                 onLoad={() => send({ type: 'fullscreen', active: document.fullscreenElement === wrap.current })} />
             )}
-            {settings.shield && mal && playable && track && (
+            {shield && mal && playable && track && (
               <Shield key={`${id}-${ep}-${track}`} frame={frame} wrap={wrap} origin={ORIGIN} send={send} autoSkip={settings.autoSkip}
-                reloaded={reloads > 0} onReload={() => setReloads((n) => n + 1)} />
+                attempt={reloads} reloaded={reloads > 0} onReload={() => setReloads((n) => n + 1)}
+                onUsePlayer={noAd === 'on' ? undefined : () => prefs.set({ ...settings, shield: false })} />
             )}
             <AnimatePresence>
               {countdown !== null && (
@@ -235,10 +241,7 @@ export default function Watch() {
             <Segmented id="track" value={track ?? settings.track} onChange={(t) => prefs.set({ ...settings, track: t })} options={[
               { value: 'sub', label: 'Sub', disabled: tracks?.sub === false }, { value: 'hsub', label: 'Hard sub', disabled: tracks?.hsub === false },
               { value: 'dub', label: 'Dub', disabled: tracks?.dub === false }]} />
-            <button className="switch-row" onClick={() => toggle('autoNext')} role="switch" aria-checked={settings.autoNext}>Auto next <i className={settings.autoNext ? 'switch on' : 'switch'} /></button>
-            <button className="switch-row" onClick={() => toggle('autoSkip')} role="switch" aria-checked={settings.autoSkip}>Auto skip intro <i className={settings.autoSkip ? 'switch on' : 'switch'} /></button>
-            <button className="switch-row" onClick={() => prefs.set({ ...settings, shield: !settings.shield })} role="switch" aria-checked={settings.shield}>No-ad player <i className={settings.shield ? 'switch on' : 'switch'} /></button>
-            <p className="shield-hint">{settings.shield ? 'CC opens the player’s subtitle menu. Turn off for quality and speed. Taps on the player may open ads.' : 'Tapping the video may open ads.'}</p>
+            <button className="btn glass options" onClick={() => setOptions(true)}><SlidersHorizontal size={16} /> Playback</button>
             <div className="step">
               <button className="btn glass" disabled={!validEp || ep <= 1} onClick={() => go(ep - 1)} title="Previous episode (P)"><SkipBack size={16} /> Previous</button>
               <button className="btn primary" disabled={!validEp || ep >= total} onClick={() => go(ep + 1)} title="Next episode (N)">Next <SkipForward size={16} /></button>
@@ -246,6 +249,22 @@ export default function Watch() {
           </div>
           {m.nextAiringEpisode && <NextEpisode episode={m.nextAiringEpisode.episode} airingAt={m.nextAiringEpisode.airingAt} />}
         </div>
+        <AnimatePresence>
+          {options && (
+            <Sheet title="Playback" onClose={() => setOptions(false)}>
+              <div className="sheet-rows">
+                <button className="switch-row" onClick={() => toggle('autoNext')} role="switch" aria-checked={settings.autoNext}>Play the next episode automatically <i className={settings.autoNext ? 'switch on' : 'switch'} /></button>
+                <button className="switch-row" onClick={() => toggle('autoSkip')} role="switch" aria-checked={settings.autoSkip}>Skip intros and outros <i className={settings.autoSkip ? 'switch on' : 'switch'} /></button>
+                {noAd === 'choice' && (
+                  <>
+                    <button className="switch-row" onClick={() => prefs.set({ ...settings, shield: !settings.shield })} role="switch" aria-checked={settings.shield}>No-ad player <i className={settings.shield ? 'switch on' : 'switch'} /></button>
+                    <p className="shield-hint">Blocks popup ads with our own controls. Turn it off for the player’s quality and speed menus; tapping the video may then open ads.</p>
+                  </>
+                )}
+              </div>
+            </Sheet>
+          )}
+        </AnimatePresence>
         <aside className="side glass">
           <h3>Episodes</h3>
           <Episodes key={m.id} anime={m} current={ep} compact />

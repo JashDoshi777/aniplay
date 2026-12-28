@@ -1,3 +1,5 @@
+import { allowed, visible } from './siteConfig'
+import { site } from './site'
 import { useEffect, useState } from 'react'
 
 export interface Media {
@@ -120,7 +122,7 @@ function request<T>(key: string, body: string, retries: number): Promise<T> {
   return p
 }
 
-export async function gql<T>(query: string, variables: Record<string, unknown> = {}, retries = 3, fresh = false): Promise<T> {
+async function query_<T>(query: string, variables: Record<string, unknown> = {}, retries = 3, fresh = false): Promise<T> {
   const key = JSON.stringify([query, variables])
   const hit = fresh ? undefined : await cached(key)
   const age = hit ? Date.now() - hit.at : Infinity
@@ -136,6 +138,11 @@ export async function gql<T>(query: string, variables: Record<string, unknown> =
     if (hit && age < FALLBACK) return hit.data as T
     throw error
   }
+}
+
+/** Every answer passes the admin's hidden titles and adult setting. */
+export async function gql<T>(query: string, variables: Record<string, unknown> = {}, retries = 3, fresh = false): Promise<T> {
+  return visible(site(), await query_<T>(query, variables, retries, fresh))
 }
 
 export function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -227,6 +234,7 @@ export async function fetchDetail(id: number): Promise<Detail> {
         recommendations(sort:RATING_DESC,perPage:14){nodes{mediaRecommendation{${FIELDS} isAdult}}}}}`,
       { id },
     )
+    if (!allowed(site(), d.Media.id, d.Media.isAdult)) throw new Error('This title isn’t available on this site.')
     return d.Media
   } catch (error) {
     if (error instanceof Error && /^not found\.?$/i.test(error.message.trim())) throw new Error('That anime doesn’t exist.')
@@ -359,4 +367,11 @@ export async function fetchAniListList(userName: string): Promise<ListEntry[]> {
     if (error instanceof Error && /not found|private/i.test(error.message)) throw new Error('No public AniList list found for that username.')
     throw error
   }
+}
+
+/** The titles the admin pinned to the home banner, in their order. */
+export async function fetchByIds(ids: number[]): Promise<Media[]> {
+  if (!ids.length) return []
+  const d = await gql<{ Page: { media: Media[] } }>(`query($ids:[Int]){Page(perPage:20){media(id_in:$ids,type:ANIME,isAdult:false){${FIELDS}}}}`, { ids })
+  return ids.flatMap((id) => d.Page.media.filter((m) => m.id === id))
 }

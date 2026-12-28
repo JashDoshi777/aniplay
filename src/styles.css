@@ -586,3 +586,40 @@ a.slot:hover { transform: translateX(4px); }
 .player .upnext { z-index: 3; }
 .shield-menus { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px; }
 .shield-menus button { flex: none; height: 32px; padding: 0 14px; border-radius: 8px; background: #fff; color: #000; font-weight: 700; }
+
+/* ---- toast, notices, playback sheet, player states ---- */
+.toast-slot { position: fixed; z-index: 90; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 14px; margin: 0 12px; padding: 8px 8px 8px 18px; border-radius: 14px; background: #1c1c1e; color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 14px 40px -12px #000a; }
+.toast button { color: #fff; min-width: 40px; height: 40px; display: grid; place-items: center; }
+.toast .toast-undo { font-weight: 800; color: #64d2ff; }
+.announce { position: relative; z-index: 25; display: flex; align-items: center; justify-content: center; gap: 12px; margin: calc(78px + env(safe-area-inset-top)) var(--pad) -70px; padding: 10px 14px; border-radius: 14px; background: var(--text); color: var(--on-text); font-size: 14px; font-weight: 600; }
+.announce a { text-decoration: underline; }
+.announce button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: inherit; }
+.sheet-rows { display: flex; flex-direction: column; gap: 4px; padding: 6px 22px 22px; }
+.sheet-rows .switch-row { justify-content: space-between; min-height: 48px; font-size: 15px; text-align: left; }
+.controls .options { min-height: 40px; }
+.signin-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: 16px; background: var(--surface); }
+.center { gap: 10px; flex-wrap: wrap; }
+.player.theatre { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100dvh; aspect-ratio: auto; margin: 0; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body.in-theatre { overflow: hidden; }
+body.in-theatre .tabbar, body.in-theatre .nav { display: none; }
+.shield-failed { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: #000; color: #fff; text-align: center; }
+.shield-failed p { font-size: 12px; opacity: .75; }
+.shield-failed div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.shield-failed .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.shield-failed .btn.primary { background: #fff; color: #000; }
+@media (max-width: 760px) { .toast-slot { bottom: calc(86px + env(safe-area-inset-bottom)); } .tabbar .tab { padding: 7px 10px; } }
+
+/* ---- admin ---- */
+.admin { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.admin .stats { margin: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.admin .settings { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.admin-tabs { display: flex; gap: 8px; }
+.admin-tabs a.active { background: var(--text); color: var(--on-text); }
+.admin table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin th, .admin td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--edge); }
+.admin .scroll { overflow-x: auto; }
+.admin code { font-size: 12px; word-break: break-all; background: var(--fill); padding: 2px 6px; border-radius: 6px; }
+.admin ol { padding-left: 18px; line-height: 1.8; }
+.admin .picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin .save { position: sticky; bottom: calc(90px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; justify-content: flex-end; }

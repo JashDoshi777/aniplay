@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { fetchBrowse, useAsync, type Media } from '../lib/anilist'
 import { loadIndex, loadedIndex, search } from '../lib/search'
+import { useSite } from '../lib/site'
+import { allowed } from '../lib/siteConfig'
 import { asMedia } from '../lib/media'
 import { Card, Failed, Segmented, SkeletonCards } from '../components/Cards'
 import { GENRES } from './Home'
@@ -13,6 +15,7 @@ type Sort = 'TRENDING_DESC' | 'POPULARITY_DESC' | 'SCORE_DESC' | 'START_DATE_DES
 const loadedPages = new Map<string, number>()
 
 export default function Browse() {
+  const config = useSite()
   const [params, setParams] = useSearchParams()
   const sort = (params.get('sort') as Sort) || 'POPULARITY_DESC'
   const genre = params.get('genre') ?? ''
@@ -47,7 +50,7 @@ export default function Browse() {
   useEffect(() => { if (q) loadIndex().then(setIndex, () => {}) }, [q])
   // The index doesn't know season or status, so those filters use AniList alone.
   const local = q && index && !season && !status
-    ? search(index, q, 60).filter((e) => (!format || e.format === format) && (!year || e.year === year) && (!genre || e.genres.includes(genre))).map(asMedia)
+    ? search(index.filter((e) => allowed(config, e.id)), q, 60).filter((e) => (!format || e.format === format) && (!year || e.year === year) && (!genre || e.genres.includes(genre))).map(asMedia)
     : []
   const view = local.length
     ? { media: [...local, ...(remote?.media.filter((m) => !local.some((l) => l.id === m.id)) ?? [])], more: remote?.more ?? false }

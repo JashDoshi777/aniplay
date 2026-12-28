@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Camera, Check, ChevronDown, Image as ImageIcon, LogOut, Search } from 'lucide-react'
 import { fetchBrowse, fetchCharacters, titleOf, useAsync } from '../lib/anilist'
-import { history, marks, myList, prefs, profile, saveProfile, watched } from '../lib/store'
+import { history, marks, myList, prefs, profile, saveProfile, theme, watched } from '../lib/store'
+import { useSite } from '../lib/site'
+import { useIsAdmin } from '../lib/admin'
 import Sheet from '../components/Sheet'
 import { cloudEnabled, signIn, signOut, useAccount } from '../lib/cloud'
 import { Failed, Img, Segmented } from '../components/Cards'
@@ -105,20 +107,12 @@ export default function Profile() {
   const seen = watched.use()
   const marked = marks.use()
   const [picking, setPicking] = useState(false)
+  const mode = theme.use()
+  const { features } = useSite()
+  const isAdmin = useIsAdmin()
 
-  if (!user) {
-    return (
-      <div className="page">
-        <div className="failed glass">
-          <p>{cloudEnabled ? 'Sign in to set up your profile.' : 'Sign-in isn’t set up for this copy of Aniplay.'}</p>
-          {cloudEnabled && <button className="btn primary" onClick={() => signIn()}>Sign in with Google</button>}
-        </div>
-      </div>
-    )
-  }
-
-  const name = me.name || user.name
-  const avatar = me.avatar || user.photo
+  const name = me.name || user?.name || 'You'
+  const avatar = me.avatar || user?.photo
   const stats = [
     { label: 'Episodes finished', value: new Set([...Object.keys(seen).filter((k) => seen[k] > 0.9), ...Object.keys(marked).filter((k) => marked[k] > 0)]).size },
     { label: 'Shows started', value: Object.keys(hist).length },
@@ -128,29 +122,43 @@ export default function Profile() {
 
   return (
     <div className="page profile">
-      <CoverDropdown current={me.banner} onPick={(banner) => saveProfile({ banner })} />
-      <div className="who">
-        <motion.button className="avatar-main" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => setPicking(true)} aria-label="Change profile picture">
-          {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : <span>{name[0]}</span>}
-          <i><Camera size={16} /></i>
-        </motion.button>
-        <div><h1>{name}</h1><p>{user.email}</p></div>
-      </div>
+      {user ? (
+        <>
+          <CoverDropdown current={me.banner} onPick={(banner) => saveProfile({ banner })} />
+          <div className="who">
+            <motion.button className="avatar-main" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => setPicking(true)} aria-label="Change profile picture">
+              {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : <span>{name[0]}</span>}
+              <i><Camera size={16} /></i>
+            </motion.button>
+            <div><h1>{name}</h1><p>{user.email}</p></div>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 className="title">You</h1>
+          <div className="signin-card">
+            <p>Your list and history are saved in this browser.{cloudEnabled && features.signIn ? ' Sign in to keep them on all your devices.' : ''}</p>
+            {cloudEnabled && features.signIn && <button className="btn primary" onClick={() => signIn()}>Sign in with Google</button>}
+          </div>
+        </>
+      )}
 
       <div className="stats">{stats.map((s) => <div key={s.label}><b>{s.value}</b><span>{s.label}</span></div>)}</div>
 
       <div className="settings">
-        <section>
-          <h2>About you</h2>
-          <label>Display name
-            <input key={me.name} defaultValue={me.name} placeholder={user.name} maxLength={30} onBlur={(e) => e.target.value.trim() !== me.name && saveProfile({ name: e.target.value.trim() })}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-          </label>
-          <label>Bio
-            <textarea key={me.bio} defaultValue={me.bio} placeholder="Say something about your taste in anime" maxLength={160} rows={3} onBlur={(e) => e.target.value.trim() !== me.bio && saveProfile({ bio: e.target.value.trim() })} />
-          </label>
-          {(me.avatar || me.banner) && <button className="link" onClick={() => saveProfile({ avatar: '', banner: '' })}>Use my Google photo and no cover</button>}
-        </section>
+        {user && (
+          <section>
+            <h2>About you</h2>
+            <label>Display name
+              <input key={me.name} defaultValue={me.name} placeholder={user.name} maxLength={30} onBlur={(e) => e.target.value.trim() !== me.name && saveProfile({ name: e.target.value.trim() })}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+            </label>
+            <label>Bio
+              <textarea key={me.bio} defaultValue={me.bio} placeholder="Say something about your taste in anime" maxLength={160} rows={3} onBlur={(e) => e.target.value.trim() !== me.bio && saveProfile({ bio: e.target.value.trim() })} />
+            </label>
+            {(me.avatar || me.banner) && <button className="link" onClick={() => saveProfile({ avatar: '', banner: '' })}>Use my Google photo and no cover</button>}
+          </section>
+        )}
 
         <section>
           <h2>Playback</h2>
@@ -162,6 +170,9 @@ export default function Profile() {
               {label} <i className={settings[key] ? 'switch on' : 'switch'} />
             </button>
           ))}
+          <div className="row">Appearance
+            <Segmented id="pref-theme" value={mode} onChange={(t) => theme.set(t)} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
+          </div>
           <small>Playback settings are saved on this device.</small>
         </section>
 
@@ -172,7 +183,10 @@ export default function Profile() {
         </section>
       </div>
 
-      <div className="center"><button className="btn glass" onClick={() => signOut()}><LogOut size={16} /> Sign out</button></div>
+      <div className="center">
+        {isAdmin && <Link className="btn glass" to="/admin">Admin</Link>}
+        {user && <button className="btn glass" onClick={() => signOut()}><LogOut size={16} /> Sign out</button>}
+      </div>
 
       <AnimatePresence>
         {picking && (

@@ -13,7 +13,7 @@ const config = {
 export const cloudEnabled = Object.values(config).every(Boolean)
 
 export interface User { uid: string; name: string; email: string; photo: string | null }
-let state: { user: User | null; error: string } = { user: null, error: '' }
+let state: { user: User | null; error: string; ready: boolean } = { user: null, error: '', ready: !cloudEnabled }
 const listeners = new Set<() => void>()
 const emit = (next: Partial<typeof state>) => { state = { ...state, ...next }; listeners.forEach((l) => l()) }
 export const useAccount = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state)
@@ -50,6 +50,10 @@ function fromCloud(raw: unknown): UserData {
 const stable = (v: unknown) =>
   JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x))
 
+// The admin page talks to Firestore directly; it shares the app started here.
+let started: (value: { db: typeof import('firebase/firestore'); store: import('firebase/firestore').Firestore }) => void
+export const firebase = new Promise<Parameters<typeof started>[0]>((resolve) => { started = resolve })
+
 let actions: { signIn: () => Promise<void>; signOut: () => Promise<void> } | undefined
 export const signIn = () => actions?.signIn()
 export const signOut = () => actions?.signOut()
@@ -61,6 +65,7 @@ export async function startCloud() {
   const app = initializeApp(config)
   const session = auth.getAuth(app)
   const store = db.getFirestore(app)
+  started({ db, store })
 
   let stop: (() => void) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -99,7 +104,7 @@ export async function startCloud() {
     clearTimeout(timer)
     timer = undefined
     synced = ''
-    if (!u) return emit({ user: null })
+    if (!u) return emit({ user: null, ready: true })
     // Never mix one person's history into another's account on a shared computer.
     const owner = localStorage.getItem(OWNER)
     if (owner && owner !== u.uid) {
@@ -108,7 +113,7 @@ export async function startCloud() {
     }
     restore(u.uid)
     localStorage.setItem(OWNER, u.uid)
-    emit({ user: { uid: u.uid, name: u.displayName ?? 'You', email: u.email ?? '', photo: u.photoURL }, error: '' })
+    emit({ user: { uid: u.uid, name: u.displayName ?? 'You', email: u.email ?? '', photo: u.photoURL }, error: '', ready: true })
 
     const offStores = [history, watched, myList, removed, profile, marks].map((s) => s.subscribe(() => { if (!applying) schedule(u.uid) }))
     const offRemote = db.onSnapshot(

@@ -3,6 +3,9 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import Nav from './components/Nav'
 import Search from './components/Search'
+import Toast from './components/Toast'
+import Notices from './components/Notices'
+import { useSite } from './lib/site'
 import Home from './pages/Home'
 import ErrorBoundary from './components/ErrorBoundary'
 import NotFound from './pages/NotFound'
@@ -15,6 +18,7 @@ const Watch = lazy(() => import('./pages/Watch'))
 const MyList = lazy(() => import('./pages/MyList'))
 const Schedule = lazy(() => import('./pages/Schedule'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Admin = lazy(() => import('./pages/Admin'))
 
 export default function App() {
   const location = useLocation()
@@ -37,6 +41,9 @@ export default function App() {
   useEffect(() => setSearching(false), [location.pathname])
   const closeSearch = useCallback(() => setSearching(false), [])
   useScrollMemory()
+  const config = useSite()
+  // The admin pages stay open during maintenance, or nobody could switch it off.
+  const closed = config.maintenance.on && !location.pathname.startsWith('/admin')
 
   // Have the search index ready before the first keystroke, without slowing the first paint.
   useEffect(() => {
@@ -47,25 +54,33 @@ export default function App() {
   return (
     <>
       <Nav onSearch={() => setSearching(true)} />
+      <Notices />
       <AnimatePresence mode="wait">
         <motion.main key={pageKey} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
           <ErrorBoundary>{/* inside the keyed page, so navigating away clears an error */}
           <Suspense fallback={<div className="page"><div className="skeleton line" /></div>}>
+          {closed ? (
+            <div className="page"><div className="failed glass"><h2>Back soon</h2><p>{config.maintenance.message || 'Aniplay is being worked on.'}</p></div></div>
+          ) : (
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/browse" element={<Browse />} />
             <Route path="/anime/:id" element={<Anime />} />
             <Route path="/watch/:id/:ep" element={<Watch />} />
             <Route path="/list" element={<MyList />} />
-            <Route path="/schedule" element={<Schedule />} />
+            <Route path="/schedule" element={config.features.schedule ? <Schedule /> : <NotFound />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/settings" element={<Admin />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          )}
           </Suspense>
           </ErrorBoundary>
         </motion.main>
       </AnimatePresence>
-      <AnimatePresence>{searching && <Search onClose={closeSearch} />}</AnimatePresence>
+      <AnimatePresence>{searching && !closed && <Search onClose={closeSearch} />}</AnimatePresence>
+      <Toast />
     </>
   )
 }

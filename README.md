@@ -41,3 +41,18 @@ partial words, abbreviations, small typos). AniList fills in the rest after a sh
 - Skip Intro / Skip Outro buttons are built into the player and show when auto-skip is off, for episodes that have timing data.
 - The embedded player is third-party and loads its own ads. It does not run in a sandboxed iframe.
 - History and My List stay in your browser unless Firebase is set up (see `.env.example` and `firestore.rules`).
+
+## Deploying on Vercel
+`vercel.json` and `api/available.mjs` provide what `server.mjs` does elsewhere. In the Vercel project,
+add the four `VITE_FIREBASE_*` variables from `.env.example` and redeploy (without them there is no
+sign-in). In Firebase, add the site's domain under Authentication > Settings > Authorized domains.
+
+## Admin
+`/admin` shows usage and site health; `/admin/settings` controls the announcement, maintenance mode,
+features, the player, home sections, and pinned or hidden titles.
+1. Publish `firestore.rules` in Firestore > Rules.
+2. Sign in, open `/admin`, and copy the ID it shows.
+3. In Firestore > Data, create the collection `admins` with a document whose ID is that value.
+
+Admins can read every account's saved list and history. Maintenance mode and hidden titles are
+applied by the app in the browser, so they are not a security barrier.

@@ -6,6 +6,7 @@ import { history, myList, removeHistory, setStatus, STATUSES, toggleList, type S
 import { useNewEpisodes } from '../lib/library'
 import { Img, Segmented } from '../components/Cards'
 import ImportList from '../components/ImportList'
+import { useSite } from '../lib/site'
 
 function Tile({ item, to, sub, badge, onRemove, children }: { item: Saved; to: string; sub?: string; badge?: string; onRemove: () => void; children?: ReactNode }) {
   return (
@@ -26,6 +27,7 @@ function Tile({ item, to, sub, badge, onRemove, children }: { item: Saved; to: s
 
 export default function MyList() {
   const list = myList.use()
+  const { features } = useSite()
   const hist = history.use()
   const fresh = new Map(useNewEpisodes().map((x) => [x.media.id, x.episode]))
   const [filter, setFilter] = useState<Status | 'all'>('all')
@@ -36,7 +38,7 @@ export default function MyList() {
       <h1 className="title">My List</h1>
       <div className="list-tools">
         <Segmented id="list-filter" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, ...STATUSES]} />
-        <ImportList />
+        {features.import && <ImportList />}
       </div>
       {!list.length && <p className="empty">Nothing saved yet. Tap “My List” on any anime. <Link className="link" to="/browse">Browse anime</Link></p>}
       {list.length > 0 && !shown.length && <p className="empty">Nothing here yet.</p>}

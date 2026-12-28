@@ -6,6 +6,7 @@ import { airedCount, fetchDetail, fetchFranchise, formatName, plain, titleOf, us
 import { history, marks, myList, setStatus, STATUSES, toggleList, watched, type Status } from '../lib/store'
 import { nextEpisode } from '../lib/library'
 import Sheet from '../components/Sheet'
+import { useSite } from '../lib/site'
 import { Card, Failed, Img, Rail } from '../components/Cards'
 import Episodes from '../components/Episodes'
 import { NextEpisode } from '../components/Countdown'
@@ -55,6 +56,7 @@ export default function Anime() {
   watched.use()
   marks.use()
   const [trailer, setTrailer] = useState(false)
+  const { features } = useSite()
 
   if (error) return <Failed message={error} retry={reload} />
   if (!m) return <><div className="hero skeleton" /><div className="page"><div className="skeleton line" /></div></>
@@ -101,7 +103,7 @@ export default function Anime() {
                 {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             )}
-            {video && <button className="btn glass" onClick={() => setTrailer(true)}><Clapperboard size={17} /> Trailer</button>}
+            {video && features.trailers && <button className="btn glass" onClick={() => setTrailer(true)}><Clapperboard size={17} /> Trailer</button>}
           </div>
         </div>
       </div>
