@@ -220,7 +220,7 @@ export default function Watch() {
             )}
             {shield && mal && playable && track && (
               <Shield key={`${id}-${ep}-${track}`} frame={frame} wrap={wrap} origin={ORIGIN} send={send} autoSkip={settings.autoSkip}
-                attempt={reloads} reloaded={reloads > 0} onReload={() => setReloads((n) => n + 1)}
+                attempt={reloads} onNext={ep < total ? () => go(ep + 1) : undefined} reloaded={reloads > 0} onReload={() => setReloads((n) => n + 1)}
                 onUsePlayer={noAd === 'on' ? undefined : () => prefs.set({ ...settings, shield: false })} />
             )}
             <AnimatePresence>

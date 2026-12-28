@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
+import { swipeDirection } from '../lib/gesture'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Info, Play, Plus, Check, Star } from 'lucide-react'
@@ -23,6 +24,17 @@ function Hero({ items, compact }: { items: Media[]; compact: boolean }) {
   const [i, setI] = useState(0)
   const [hover, setHover] = useState(false)
   const list = myList.use()
+  const from = useRef<{ x: number; y: number } | null>(null)
+  const step = (by: number) => setI((n) => (n + by + items.length) % items.length)
+  const swipe = {
+    onTouchStart: (e: TouchEvent) => { from.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchEnd: (e: TouchEvent) => {
+      if (!from.current) return
+      const by = swipeDirection(e.changedTouches[0].clientX - from.current.x, e.changedTouches[0].clientY - from.current.y)
+      from.current = null
+      if (by) step(by)
+    },
+  }
   useEffect(() => {
     if (hover || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const t = setTimeout(() => setI((n) => (n + 1) % items.length), 7000)
@@ -32,7 +44,7 @@ function Hero({ items, compact }: { items: Media[]; compact: boolean }) {
   if (!m) return null
   const saved = list.some((x) => x.id === m.id)
   return (
-    <section className={compact ? 'hero compact' : 'hero'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <section className={compact ? 'hero compact' : 'hero'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} {...swipe}>
       <AnimatePresence initial={false}>
         <motion.div key={m.id} className="hero-bg" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}
           style={{ '--wide': `url("${m.bannerImage ?? m.coverImage.extraLarge}")`, '--tall': `url("${m.coverImage.extraLarge}")` } as CSSProperties} />
@@ -60,6 +72,9 @@ function Hero({ items, compact }: { items: Media[]; compact: boolean }) {
           ))}
         </motion.div>
       </AnimatePresence>
+      <div className="hero-dots">
+        {items.map((x, n) => <button key={x.id} className={n === i ? 'on' : ''} onClick={() => setI(n)} aria-label={titleOf(x)} aria-current={n === i} />)}
+      </div>
       <div className="hero-thumbs">
         {items.map((x, n) => (
           <button key={x.id} className={n === i ? 'on' : ''} onClick={() => setI(n)} aria-label={titleOf(x)}>
@@ -132,6 +147,9 @@ export default function Home() {
 
   const continuing = show('continue') && resume.length > 0
 
+  // The Top 10 already lists the first ten of these, so the rows below carry on from there.
+  const rest = (items: Media[]) => (show('top10') ? items.slice(10) : items)
+
   if (error) return <Failed message={error} retry={reload} />
   if (!data) return <><div className="hero skeleton" /><div className="section"><div className="rail"><SkeletonCards /></div></div></>
 
@@ -161,15 +179,15 @@ export default function Home() {
           {data.latest.map((l) => <Card key={l.media.id} media={l.media} badge={`EP ${l.episode}`} />)}
         </Rail>
       )}
-      {show('trending') && <Rail title="Trending now" to="/browse?sort=TRENDING_DESC">{data.trending.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('trending') && rest(data.trending).length > 0 && <Rail title="Trending now" to="/browse?sort=TRENDING_DESC">{rest(data.trending).map((m) => <Card key={m.id} media={m} />)}</Rail>}
       {show('season') && <Rail title="Popular this season">{data.season.map((m) => <Card key={m.id} media={m} />)}</Rail>}
       {show('airing') && config.features.schedule && <section className="section pad">
         <div className="section-head flush"><h2>Airing next</h2><Link to="/schedule" className="see-all">Full schedule</Link></div>
         <Schedule preview />
       </section>}
       {show('genres') && <ByGenre />}
-      {show('popular') && <Rail title="All-time favourites" to="/browse?sort=POPULARITY_DESC">{data.popular.map((m) => <Card key={m.id} media={m} />)}</Rail>}
-      {show('top') && <Rail title="Highest rated" to="/browse?sort=SCORE_DESC">{data.top.map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('popular') && rest(data.popular).length > 0 && <Rail title="All-time favourites" to="/browse?sort=POPULARITY_DESC">{rest(data.popular).map((m) => <Card key={m.id} media={m} />)}</Rail>}
+      {show('top') && rest(data.top).length > 0 && <Rail title="Highest rated" to="/browse?sort=SCORE_DESC">{rest(data.top).map((m) => <Card key={m.id} media={m} />)}</Rail>}
       {show('movies') && <Rail title="Movie night" to="/browse?format=MOVIE">{data.movies.map((m) => <Card key={m.id} media={m} />)}</Rail>}
       {show('upcoming') && <Rail title="Coming soon">{data.upcoming.map((m) => <Card key={m.id} media={m} badge="Soon" />)}</Rail>}
     </>

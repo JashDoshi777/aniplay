@@ -1,15 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, Play } from 'lucide-react'
-import { airedCount, episodeInfo, type Detail } from '../lib/anilist'
+import { useEffect, useMemo, useState, type ComponentProps } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Check, CheckCheck, Play, RotateCcw, Share } from 'lucide-react'
+import { airedCount, episodeInfo, titleOf, type Detail } from '../lib/anilist'
 import { isWatched, marks, setWatched, watched } from '../lib/store'
+import { openMenu, useLongPress } from '../lib/menu'
+import { share } from '../lib/share'
 import { Img } from './Cards'
 
 const SIZE = 50
 
+function Holdable({ onHold, ...props }: ComponentProps<typeof Link> & { onHold: () => void }) {
+  return <Link {...props} {...useLongPress(onHold)} />
+}
+
 export default function Episodes({ anime, current, compact }: { anime: Detail; current?: number; compact?: boolean }) {
   const total = airedCount(anime)
   const info = useMemo(() => episodeInfo(anime), [anime])
+  const navigate = useNavigate()
   const seen = watched.use()
   marks.use()
   const [page, setPage] = useState(() => Math.floor(((current ?? 1) - 1) / SIZE))
@@ -28,6 +35,15 @@ export default function Episodes({ anime, current, compact }: { anime: Detail; c
   if (newest) list = [...list].reverse()
   const rich = info.size > 0 && !compact
   const all = () => Array.from({ length: total }, (_, i) => i + 1)
+  const menu = (n: number) => {
+    const done = isWatched(anime.id, n)
+    openMenu(`Episode ${n}`, [
+      { label: 'Play', icon: <Play size={18} />, run: () => navigate(`/watch/${anime.id}/${n}`, { replace: current !== undefined }) },
+      { label: done ? 'Mark not watched' : 'Mark watched', icon: done ? <RotateCcw size={18} /> : <Check size={18} />, run: () => setWatched(anime.id, [n], !done) },
+      ...(n > 1 ? [{ label: `Mark 1 to ${n} watched`, icon: <CheckCheck size={18} />, run: () => setWatched(anime.id, all().slice(0, n), true) }] : []),
+      { label: 'Share', icon: <Share size={18} />, run: () => void share(`${titleOf(anime)}, episode ${n}`, `${location.origin}/watch/${anime.id}/${n}`) },
+    ])
+  }
 
   return (
     <div className="episodes">
@@ -55,7 +71,7 @@ export default function Episodes({ anime, current, compact }: { anime: Detail; c
         {list.map((n) => {
           const e = info.get(n), done = isWatched(anime.id, n), part = seen[`${anime.id}:${n}`] ?? 0
           return (
-            <Link key={n} to={`/watch/${anime.id}/${n}`} replace={current !== undefined} className={`ep ${n === current ? 'current' : ''} ${done ? 'done' : ''}`}
+            <Holdable key={n} onHold={() => menu(n)} to={`/watch/${anime.id}/${n}`} replace={current !== undefined} className={`holdable ep ${n === current ? 'current' : ''} ${done ? 'done' : ''}`}
               title={e?.title || `Episode ${n}`} aria-label={marking ? `Mark episode ${n} ${done ? 'not watched' : 'watched'}` : undefined}
               onClick={(event) => { if (marking) { event.preventDefault(); setWatched(anime.id, [n], !done) } }}>
               {rich && (
@@ -70,7 +86,7 @@ export default function Episodes({ anime, current, compact }: { anime: Detail; c
               </div>
               {done && <Check size={13} className="tick" />}
               {!done && part > 0 && <span className="bar" style={{ width: `${part * 100}%` }} />}
-            </Link>
+            </Holdable>
           )
         })}
       </div>

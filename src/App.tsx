@@ -1,9 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import Nav from './components/Nav'
 import Search from './components/Search'
 import Toast from './components/Toast'
+import MenuHost from './components/MenuHost'
+import { slideDirection } from './lib/gesture'
+import { flightTo } from './lib/flight'
 import Notices from './components/Notices'
 import { useSite } from './lib/site'
 import Home from './pages/Home'
@@ -11,6 +14,13 @@ import ErrorBoundary from './components/ErrorBoundary'
 import NotFound from './pages/NotFound'
 import { useScrollMemory } from './lib/scroll'
 import { loadIndex } from './lib/search'
+
+// Going further in slides from the right and coming back from the left; everything else fades.
+const page = {
+  from: (dir: number) => (dir ? { opacity: 0, x: dir * 36, y: 0 } : { opacity: 0, x: 0, y: 14 }),
+  here: { opacity: 1, x: 0, y: 0 },
+  gone: { opacity: 0 },
+}
 
 const Browse = lazy(() => import('./pages/Browse'))
 const Anime = lazy(() => import('./pages/Anime'))
@@ -25,6 +35,13 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   // Changing episode keeps the watch page mounted, so fullscreen survives.
   const pageKey = location.pathname.startsWith('/watch/') ? location.pathname.split('/').slice(0, 3).join('/') : location.pathname
+
+  const path = useRef({ now: location.pathname, dir: 0 })
+  if (path.current.now !== location.pathname) {
+    const phone = matchMedia('(max-width: 760px)').matches
+    path.current = { now: location.pathname, dir: phone && !flightTo(location.pathname) ? slideDirection(path.current.now, location.pathname) : 0 }
+  }
+  const dir = path.current.dir
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -55,8 +72,8 @@ export default function App() {
     <>
       <Nav onSearch={() => setSearching(true)} />
       <Notices />
-      <AnimatePresence mode="wait">
-        <motion.main key={pageKey} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
+      <AnimatePresence mode="wait" custom={dir}>
+        <motion.main key={pageKey} custom={dir} variants={page} initial="from" animate="here" exit="gone" transition={{ duration: 0.22 }}>
           <ErrorBoundary>{/* inside the keyed page, so navigating away clears an error */}
           <Suspense fallback={<div className="page"><div className="skeleton line" /></div>}>
           {closed ? (
@@ -80,6 +97,7 @@ export default function App() {
         </motion.main>
       </AnimatePresence>
       <AnimatePresence>{searching && !closed && <Search onClose={closeSearch} />}</AnimatePresence>
+      <MenuHost />
       <Toast />
     </>
   )

@@ -1,5 +1,6 @@
-import { useEffect, useState, type MouseEvent, type RefObject } from 'react'
-import { Captions, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, VolumeX } from 'lucide-react'
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { Captions, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, VolumeX } from 'lucide-react'
+import { tapZone } from '../lib/gesture'
 
 // The video provider opens ads when its player is tapped. This layer takes the taps itself
 // and drives the player with messages, so the player never gets one.
@@ -18,14 +19,20 @@ type Props = {
   reloaded: boolean
   onReload: () => void
   onUsePlayer?: () => void
+  onNext?: () => void
   attempt: number
 }
 
-export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, onReload, onUsePlayer, attempt }: Props) {
+export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, onReload, onUsePlayer, onNext, attempt }: Props) {
   const [video, setVideo] = useState({ position: 0, duration: 0, paused: false, muted: false })
   const [shown, setShown] = useState(true)
   const [touched, setTouched] = useState(0)
   const [drag, setDrag] = useState<number | null>(null)
+  // Playing, yet the position hasn't moved for a while.
+  const [stalled, setStalled] = useState(false)
+  const progressed = useRef({ position: -1, at: 0 })
+  const lastTap = useRef({ zone: 0, at: 0, total: 0, shown: false })
+  const [skipped, setSkipped] = useState<{ zone: -1 | 1; total: number; key: number } | null>(null)
   const [full, setFull] = useState(false)
   // Nothing to control after this long means the video never loaded.
   const [failed, setFailed] = useState(false)
@@ -41,6 +48,9 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
       if (m.type === 'error') return setFailed(true)
       if (m.type !== 'state') return
       if (Number(m.duration) > 0) { clearTimeout(giveUp); setFailed(false) }
+      const position = Number(m.position) || 0, now = Date.now()
+      if (position !== progressed.current.position || m.paused) progressed.current = { position, at: now }
+      setStalled(Number(m.duration) > 0 && !m.paused && now - progressed.current.at > 1500)
       setVideo({ position: Number(m.position) || 0, duration: Number(m.duration) || 0, paused: !!m.paused, muted: !!m.muted })
     }
     const giveUp = setTimeout(() => setFailed(true), 20_000)
@@ -97,6 +107,30 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
     return () => removeEventListener('keydown', onKey)
   }, [video])
 
+  useEffect(() => {
+    if (!skipped) return
+    const t = setTimeout(() => setSkipped(null), 700)
+    return () => clearTimeout(t)
+  }, [skipped])
+
+  // One tap shows or hides the controls; further quick taps on a side skip 10 seconds each.
+  const tap = (e: MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    const zone = tapZone(e.clientX - box.left, box.width), now = Date.now(), last = lastTap.current
+    setTouched(now)
+    if (zone && zone === last.zone && now - last.at < 320 && video.duration) {
+      const total = last.total + 10
+      lastTap.current = { ...last, at: now, total }
+      seek(video.position + zone * 10)
+      setVideo((v) => ({ ...v, position: Math.min(Math.max(v.position + zone * 10, 0), v.duration) }))
+      setSkipped({ zone, total, key: now })
+      setShown(last.shown) // the first tap of the pair shouldn't leave the controls flipped
+      return
+    }
+    lastTap.current = { zone, at: now, total: 0, shown: visible }
+    setShown(!visible)
+  }
+
   const act = (run: () => void) => (e: MouseEvent) => { e.stopPropagation(); setTouched(Date.now()); run() }
 
   if (open === 'sound') return <button className="shield-note" onClick={() => setOpen(null)}>Tap the video once for sound (an ad may open). Tap here to cancel.</button>
@@ -121,11 +155,14 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
   const visible = shown || video.paused
   const at = drag ?? video.position
   return (
-    <div className={visible ? 'shield on' : 'shield'} onClick={() => { setShown(!visible); setTouched(Date.now()) }}
+    <div className={visible ? 'shield on' : 'shield'} onClick={tap}
       onPointerMove={(e) => { if (e.pointerType === 'mouse') { setShown(true); setTouched(Date.now()) } }}>
       {video.muted && (
         <button className="shield-sound" onClick={act(reloaded ? () => setOpen('sound') : onReload)}><VolumeX size={16} /> Turn on sound</button>
       )}
+      {stalled && !visible && <div className="spinner shield-spin" role="status" aria-label="Buffering" />}
+      {skipped && <span key={skipped.key} className={skipped.zone < 0 ? 'shield-skip back' : 'shield-skip'} role="status">{skipped.zone < 0 ? '−' : '+'}{skipped.total}s</span>}
+      {onNext && <button className="shield-next" onClick={act(onNext)}>Next episode <SkipForward size={15} fill="currentColor" /></button>}
       <div className="shield-mid">
         <button onClick={act(() => seek(video.position - 10))} aria-label="Back 10 seconds"><RotateCcw size={22} /></button>
         <button className="main" onClick={act(toggle)} aria-label={video.paused ? 'Play' : 'Pause'}>

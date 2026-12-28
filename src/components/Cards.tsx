@@ -1,8 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Play, Star } from 'lucide-react'
-import { formatName, titleOf, type Media } from '../lib/anilist'
+import { ChevronLeft, ChevronRight, Info, MoreHorizontal, Play, Plus, Share, Star, Trash2 } from 'lucide-react'
+import { airedCount, formatName, titleOf, type Media } from '../lib/anilist'
+import { openMenu, useLongPress } from '../lib/menu'
+import { nextEpisode } from '../lib/library'
+import { myList, toggleList } from '../lib/store'
+import { share } from '../lib/share'
+import { takeOff } from '../lib/flight'
 import { Countdown } from './Countdown'
 
 export function Img({ src, color, alt = '' }: { src: string; color?: string | null; alt?: string }) {
@@ -19,9 +24,22 @@ export function Img({ src, color, alt = '' }: { src: string; color?: string | nu
 }
 
 export function Card({ media: m, badge }: { media: Media; badge?: string }) {
+  const navigate = useNavigate()
+  const poster = useRef<HTMLDivElement>(null)
+  const menu = () => {
+    const aired = airedCount(m), saved = myList.get().some((x) => x.id === m.id)
+    openMenu(titleOf(m), [
+      ...(aired ? [{ label: 'Play', icon: <Play size={18} />, run: () => navigate(`/watch/${m.id}/${nextEpisode(m.id, aired)}`) }] : []),
+      { label: saved ? 'Remove from My List' : 'Add to My List', icon: saved ? <Trash2 size={18} /> : <Plus size={18} />, run: () => toggleList({ id: m.id, title: titleOf(m), cover: m.coverImage.extraLarge, color: m.coverImage.color }) },
+      { label: 'Details', icon: <Info size={18} />, run: () => navigate(`/anime/${m.id}`) },
+      { label: 'Share', icon: <Share size={18} />, run: () => void share(titleOf(m), `${location.origin}/anime/${m.id}`) },
+    ])
+  }
+  const hold = useLongPress(menu)
   return (
-    <Link to={`/anime/${m.id}`} className="card">
-      <motion.div className="poster" whileHover={{ y: -6 }} whileTap={{ scale: 0.98 }}>
+    <div className="card">
+    <Link to={`/anime/${m.id}`} className="holdable" {...hold} onClick={() => takeOff(m.id, poster.current)}>
+      <motion.div ref={poster} className="poster" whileHover={{ y: -6 }} whileTap={{ scale: 0.98 }}>
         <Img src={m.coverImage.extraLarge} color={m.coverImage.color} alt={titleOf(m)} />
         {badge && <span className="badge glass-dark">{badge}</span>}
         {m.averageScore && <span className="rating glass-dark"><Star size={11} fill="currentColor" />{(m.averageScore / 10).toFixed(1)}</span>}
@@ -35,6 +53,8 @@ export function Card({ media: m, badge }: { media: Media; badge?: string }) {
       <h3>{titleOf(m)}</h3>
       <p>{[formatName(m.format), m.seasonYear ?? m.startDate.year, m.genres[0]].filter(Boolean).join(' · ')}</p>
     </Link>
+    <button className="card-more" onClick={menu} aria-label={`More options for ${titleOf(m)}`}><MoreHorizontal size={16} /></button>
+    </div>
   )
 }
 

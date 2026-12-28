@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { NavLink, Link } from 'react-router-dom'
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
-import { Bookmark, CalendarDays, Compass, Home, Moon, Search, Sun, UserRound } from 'lucide-react'
+import { Bookmark, CalendarDays, ChevronLeft, Compass, Home, Moon, Search, Sun, UserRound } from 'lucide-react'
 import { theme } from '../lib/store'
 import { useNewEpisodes } from '../lib/library'
 import Account from './Account'
@@ -30,12 +30,22 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
   const [scrolled, setScrolled] = useState(false)
   const fresh = useNewEpisodes().length
   const { features } = useSite()
+  // Once the page's large title scrolls under the header, a small copy appears there.
+  const [heading, setHeading] = useState('')
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const deep = pathname.startsWith('/anime/')
+  const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'))
   useEffect(() => {
-    const f = () => setScrolled(window.scrollY > 24)
+    const f = () => {
+      setScrolled(window.scrollY > 24)
+      const h = document.querySelector('main h1.title, main .detail h1')
+      setHeading(h && h.getBoundingClientRect().bottom < 56 ? h.textContent ?? '' : '')
+    }
     f()
     addEventListener('scroll', f, { passive: true })
     return () => removeEventListener('scroll', f)
-  }, [])
+  }, [pathname])
 
   const tabs = (group: string, extra: typeof links = []) =>
     [...links.filter((l) => features.schedule || l.to !== '/schedule'), ...extra].map(({ to, label, Icon }) => (
@@ -56,7 +66,11 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
   return (
     <>
       <header className={scrolled ? 'nav scrolled' : 'nav'}>
-        <Link to="/" className="logo"><img src="/logo-mark.png" alt="" />Aniplay</Link>
+        <div className={heading || deep ? 'nav-lead titled' : 'nav-lead'}>
+          {deep && <button className="icon-btn glass nav-back" onClick={back} aria-label="Back"><ChevronLeft size={22} /></button>}
+          <Link to="/" className="logo"><img src="/logo-mark.png" alt="" />Aniplay</Link>
+          <strong className="nav-title" aria-hidden="true">{heading}</strong>
+        </div>
         <nav className="tabs glass">{tabs('top-pill')}</nav>
         <div className="nav-actions">
           <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} className="search-trigger glass" onClick={onSearch}>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, ChevronDown, Clapperboard, Play, Plus, Share, Star, Trash2 } from 'lucide-react'
@@ -7,6 +7,7 @@ import { history, marks, myList, setStatus, STATUSES, toggleList, watched } from
 import { nextEpisode } from '../lib/library'
 import { timeLeft, watchedShare } from '../lib/progress'
 import { share } from '../lib/share'
+import { flightTo, land } from '../lib/flight'
 import Sheet from '../components/Sheet'
 import { useSite } from '../lib/site'
 import { Card, Failed, Img, Rail } from '../components/Cards'
@@ -60,9 +61,14 @@ export default function Anime() {
   const [trailer, setTrailer] = useState(false)
   const [listMenu, setListMenu] = useState(false)
   const { features } = useSite()
+  const [arriving] = useState(() => flightTo(`/anime/${id}`))
+  const cover = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (cover.current) land(cover.current) }, [!!m, consent])
 
   if (error) return <Failed message={error} retry={reload} />
-  if (!m) return <><div className="hero skeleton" /><div className="page"><div className="skeleton line" /></div></>
+  if (!m) return arriving
+    ? <div className="detail"><div className="detail-cover" ref={(el) => { if (el) land(el) }}><img src={arriving.src} alt="" /></div><div className="detail-info"><div className="skeleton line" /></div></div>
+    : <><div className="hero skeleton" /><div className="page"><div className="skeleton line" /></div></>
   if (m.isAdult && !consent) return <AgeGate onContinue={() => setConsent(true)} />
 
   const entry = list.find((x) => x.id === m.id)
@@ -81,7 +87,7 @@ export default function Anime() {
         <div className="backdrop-art" style={{ backgroundImage: `url(${m.bannerImage ?? m.coverImage.extraLarge})` }} />
       </div>
       <div className="detail">
-        <motion.div className="detail-cover" initial={{ opacity: 0, y: 40, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
+        <motion.div ref={cover} className="detail-cover" initial={arriving ? false : { opacity: 0, y: 40, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
           <Img src={m.coverImage.extraLarge} color={m.coverImage.color} alt={titleOf(m)} />
         </motion.div>
         <div className="detail-info glass">
