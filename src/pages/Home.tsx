@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Info, Play, Plus, Check, Star } from 'lucide-react'
+import { Info, Play, Plus, Check, Star, X } from 'lucide-react'
 import { airedCount, fetchBrowse, fetchByIds, fetchHome, formatName, plain, titleOf, useAsync, type Media } from '../lib/anilist'
-import { history, marks, myList, profile, toggleList, watched } from '../lib/store'
+import { history, marks, myList, profile, removeHistory, toggleList, watched, type Progress } from '../lib/store'
+import Confirm from '../components/Confirm'
 import { nextEpisode, useNewEpisodes } from '../lib/library'
 import { loadIndex, loadedIndex } from '../lib/search'
 import { recommend } from '../lib/recommend'
@@ -124,6 +125,7 @@ export default function Home() {
   watched.use()
   marks.use()
   const config = useSite()
+  const [dropping, setDropping] = useState<Progress | null>(null)
   const show = (s: Section) => !config.hiddenSections.includes(s)
   const pins = config.featured.map((f) => f.id)
   const { data: pinned } = useAsync(() => fetchByIds(pins), [pins.join()])
@@ -139,18 +141,28 @@ export default function Home() {
       {show('continue') && resume.length > 0 && (
         <Rail title="Continue watching">
           {resume.map((p) => (
-            <Link key={p.id} to={p.duration && p.position / p.duration > 0.9 ? `/anime/${p.id}` : `/watch/${p.id}/${p.ep}`} className="resume glass">
-              <Img src={p.cover} color={p.color} />
-              <div>
-                <strong>{p.title}</strong>
-                <small>Episode {p.ep}</small>
-                <span className="progress"><i style={{ width: `${p.duration ? (p.position / p.duration) * 100 : 0}%` }} /></span>
-              </div>
-              <Play size={16} fill="currentColor" />
-            </Link>
+            <div key={p.id} className="resume-item">
+              <Link to={p.duration && p.position / p.duration > 0.9 ? `/anime/${p.id}` : `/watch/${p.id}/${p.ep}`} className="resume glass">
+                <Img src={p.cover} color={p.color} />
+                <div>
+                  <strong>{p.title}</strong>
+                  <small>Episode {p.ep}</small>
+                  <span className="progress"><i style={{ width: `${p.duration ? (p.position / p.duration) * 100 : 0}%` }} /></span>
+                </div>
+                <Play size={16} fill="currentColor" />
+              </Link>
+              <button className="resume-x" onClick={() => setDropping(p)} aria-label={`Remove ${p.title} from Continue watching`}><X size={14} strokeWidth={2.6} /></button>
+            </div>
           ))}
         </Rail>
       )}
+
+      <AnimatePresence>
+        {dropping && (
+          <Confirm title="Remove from Continue watching?" message={`${dropping.title} will leave this row. Episodes you finished stay marked as watched.`}
+            action="Remove" onConfirm={() => removeHistory(dropping.id)} onClose={() => setDropping(null)} />
+        )}
+      </AnimatePresence>
 
       {show('newForYou') && <NewForYou />}
       {show('forYou') && <ForYou />}

@@ -43,8 +43,11 @@ export default function Nav({ onSearch }: { onSearch: () => void }) {
         {({ isActive }) => (
           <>
             {isActive && <motion.span layoutId={group} className="tab-pill" />}
-            <Icon size={18} /> <span>{label}</span>
-            {to === '/list' && fresh > 0 && <b className="dot" aria-label={`${fresh} with new episodes`}>{fresh}</b>}
+            <i className="tab-icon">
+              <Icon size={18} />
+              {to === '/list' && fresh > 0 && <b className="dot" aria-label={`${fresh} with new episodes`}>{fresh > 9 ? '9+' : fresh}</b>}
+            </i>
+            <span>{label}</span>
           </>
         )}
       </NavLink>
