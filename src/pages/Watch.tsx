@@ -238,7 +238,7 @@ export default function Watch() {
             <button className="switch-row" onClick={() => toggle('autoNext')} role="switch" aria-checked={settings.autoNext}>Auto next <i className={settings.autoNext ? 'switch on' : 'switch'} /></button>
             <button className="switch-row" onClick={() => toggle('autoSkip')} role="switch" aria-checked={settings.autoSkip}>Auto skip intro <i className={settings.autoSkip ? 'switch on' : 'switch'} /></button>
             <button className="switch-row" onClick={() => prefs.set({ ...settings, shield: !settings.shield })} role="switch" aria-checked={settings.shield}>No-ad player <i className={settings.shield ? 'switch on' : 'switch'} /></button>
-            <p className="shield-hint">{settings.shield ? 'Turn off for the player’s subtitle and quality menus. Tapping the video may then open ads.' : 'Tapping the video may open ads.'}</p>
+            <p className="shield-hint">{settings.shield ? 'CC opens the player’s subtitle menu. Turn off for quality and speed. Taps on the player may open ads.' : 'Tapping the video may open ads.'}</p>
             <div className="step">
               <button className="btn glass" disabled={!validEp || ep <= 1} onClick={() => go(ep - 1)} title="Previous episode (P)"><SkipBack size={16} /> Previous</button>
               <button className="btn primary" disabled={!validEp || ep >= total} onClick={() => go(ep + 1)} title="Next episode (N)">Next <SkipForward size={16} /></button>

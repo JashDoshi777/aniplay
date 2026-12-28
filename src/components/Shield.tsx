@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent, type RefObject } from 'react'
-import { Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, VolumeX } from 'lucide-react'
+import { Captions, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, VolumeX } from 'lucide-react'
 
 // The video provider opens ads when its player is tapped. This layer takes the taps itself
 // and drives the player with messages, so the player never gets one.
@@ -25,7 +25,8 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
   const [touched, setTouched] = useState(0)
   const [drag, setDrag] = useState<number | null>(null)
   const [full, setFull] = useState(false)
-  const [open, setOpen] = useState(false)
+  // Uncovered on request: once for sound, or until Done for the player's own subtitle menu.
+  const [open, setOpen] = useState<'sound' | 'subtitles' | null>(null)
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -49,7 +50,7 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
   }, [shown, touched, video.paused, drag !== null])
 
   // Sound came on after the one tap was let through: cover the player again.
-  useEffect(() => { if (open && !video.muted) setOpen(false) }, [open, video.muted])
+  useEffect(() => { if (open === 'sound' && !video.muted) setOpen(null) }, [open, video.muted])
 
   const toggle = () => send({ type: video.paused ? 'play' : 'pause' })
   const seek = (to: number) => send({ type: 'seek', time: Math.max(0, to) })
@@ -78,7 +79,13 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
 
   const act = (run: () => void) => (e: MouseEvent) => { e.stopPropagation(); setTouched(Date.now()); run() }
 
-  if (open) return <button className="shield-note" onClick={() => setOpen(false)}>Tap the video once for sound (an ad may open). Tap here to cancel.</button>
+  if (open === 'sound') return <button className="shield-note" onClick={() => setOpen(null)}>Tap the video once for sound (an ad may open). Tap here to cancel.</button>
+  if (open === 'subtitles') return (
+    <div className="shield-note shield-menus">
+      <span>Use CC in the player. Taps may open ads.</span>
+      <button onClick={() => { setOpen(null); setShown(true); setTouched(Date.now()) }}>Done</button>
+    </div>
+  )
 
   const visible = shown || video.paused
   const at = drag ?? video.position
@@ -86,7 +93,7 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
     <div className={visible ? 'shield on' : 'shield'} onClick={() => { setShown(!visible); setTouched(Date.now()) }}
       onPointerMove={(e) => { if (e.pointerType === 'mouse') { setShown(true); setTouched(Date.now()) } }}>
       {video.muted && (
-        <button className="shield-sound" onClick={act(reloaded ? () => setOpen(true) : onReload)}><VolumeX size={16} /> Turn on sound</button>
+        <button className="shield-sound" onClick={act(reloaded ? () => setOpen('sound') : onReload)}><VolumeX size={16} /> Turn on sound</button>
       )}
       <div className="shield-mid">
         <button onClick={act(() => seek(video.position - 10))} aria-label="Back 10 seconds"><RotateCcw size={22} /></button>
@@ -104,6 +111,7 @@ export default function Shield({ frame, wrap, origin, send, autoSkip, reloaded, 
           onKeyUp={(e) => { seek(Number(e.currentTarget.value)); setDrag(null) }} />
         <span>{clock(video.duration)}</span>
         {!autoSkip && <button className="skip" onClick={act(() => seek(video.position + 85))}>+85s</button>}
+        <button onClick={act(() => setOpen('subtitles'))} aria-label="Subtitles" title="Subtitles"><Captions size={20} /></button>
         {document.fullscreenEnabled && <button onClick={act(fullscreen)} aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}>{full ? <Minimize size={19} /> : <Maximize size={19} />}</button>}
       </div>
     </div>
